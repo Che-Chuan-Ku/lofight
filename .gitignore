@@ -6,5 +6,5 @@ dist/
 test-results/
 playwright-report/
 .env.local
-integration-test/evidence/
-integration-test/.build/
+games/vers/integration-test/evidence/
+games/vers/integration-test/.build/

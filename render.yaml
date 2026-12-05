@@ -1,46 +1,62 @@
-# Render Blueprint: one Docker web service (front-end page + Spring Boot API on the same origin) + PostgreSQL,
-# deployed on every push to main. Field reference: https://render.com/docs/blueprint-spec
-# JSON schema: https://render.com/schema/render.yaml.json . First switch from the old static site: backend/DEPLOY.md.
+# Render Blueprint: the DAYWAR platform gateway (`lofight`, owns daywar.net) + the tower-defence game service
+# (`daywar-vers`, Spring Boot + front end) + PostgreSQL, deployed on every push to main. The gateway proxies /vers/
+# and /api/csg/v1/ to daywar-vers over Render's private network (VERS_UPSTREAM). Field reference: https://render.com/docs/blueprint-spec
+# JSON schema: https://render.com/schema/render.yaml.json . First switch from the old static site: games/vers/backend/DEPLOY.md.
 services:
-  # Spring Boot 3.2 / Java 17 API that also serves the single-file Vite build at / (backend/Dockerfile).
+  # DAYWAR platform: nginx gateway + static platform pages (platform/Dockerfile). The service name stays `lofight`
+  # (renaming would be treated as a new service); it keeps the domain and every env var set in the dashboard.
   - type: web
     runtime: docker
     name: lofight
     branch: main
     plan: starter # paid web instance (USD 7/month, user upgraded 2026-11-05); a sync with `free` here would downgrade it
     region: singapore # must match the database region for the internal connection string; immutable after creation
-    dockerfilePath: ./backend/Dockerfile # relative to the repo root
-    dockerContext: . # repo root: the image builds the front end too (root .dockerignore limits the context)
-    # Rebuild only when the front end or the backend changes (paths are relative to the repo root).
+    # P1 CUTOVER STEP 1 (temporary): lofight still runs the complete tower-defence image from its new location, so the
+    # site stays up while daywar-vers is created and its env vars are filled in the dashboard.
+    # STEP 2 (after daywar-vers is verified and VERS_UPSTREAM is set on lofight): change the three settings below to
+    #   dockerfilePath: ./platform/Dockerfile
+    #   buildFilter paths: platform/** and .dockerignore
+    #   healthCheckPath: /healthz   (served by nginx itself)
+    dockerfilePath: ./games/vers/backend/Dockerfile # relative to the repo root
+    dockerContext: . # repo root (root .dockerignore limits the context)
     # https://render.com/docs/build-filters
     buildFilter:
       paths:
-        - src/**
-        - scripts/**
-        - backend/**
-        - package*.json
-        - vite.config.js
-        - index.html
+        - games/vers/src/**
+        - games/vers/scripts/**
+        - games/vers/backend/**
+        - games/vers/public/**
+        - games/vers/package*.json
+        - games/vers/vite.config.js
+        - games/vers/index.html
         - .dockerignore
-    # No healthCheckPath: Render falls back to a TCP probe on $PORT. https://render.com/docs/health-checks
+    # No healthCheckPath in step 1: Render falls back to a TCP probe on $PORT (Spring Boot has no /healthz).
+    # Every key below MUST stay: removing a key from a Blueprint can wipe its dashboard value on the next sync.
+    # The P1 gateway reads only ADSENSE_PUBLISHER_ID (ads.txt) and VERS_UPSTREAM; the other keys are kept untouched
+    # for the P2 platform backend (accounts, Google login, sponsorship) and are ignored by nginx until then.
     envVars:
-      # postgresql://user:password@host:port/database (private network); backend/docker-entrypoint.sh converts it to JDBC.
+      # Internal address of the daywar-vers service: scheme + host:port, no path, e.g. http://daywar-vers-xxxx:10000
+      # (dashboard of daywar-vers -> Connect -> Internal). Unset = /vers/ and /api/ answer 503.
+      - key: VERS_UPSTREAM
+        sync: false
+      # P2 (platform backend). postgresql://user:password@host:port/database (private network).
       - key: DATABASE_URL
         fromDatabase:
           name: lofight-db
           property: connectionString
+      # P2 (platform backend). daywar-vers must use the SAME value: copy it by hand in the dashboard.
       - key: JWT_SECRET_KEY
         generateValue: true
-      # Read at container start: the API verifies Google tokens with it and docker-entrypoint.sh writes it into the
-      # page. Empty = login entries hidden. sync:false only prompts on the first Blueprint creation.
+      # P2 (platform backend): Google login. Not used by the P1 gateway. sync:false only prompts on the first Blueprint creation.
       - key: GOOGLE_CLIENT_ID
         sync: false
-      # AdSense publisher id (ca-pub-...): drives /ads.txt, the page meta and the shop ad card. Empty = all off.
+      # AdSense publisher id (ca-pub-...): the P1 gateway writes /ads.txt from it at start (empty = /ads.txt is 404);
+      # the page meta and shop ad card come back with P2.
       # sync:false so the value lives only in the Render dashboard: a pinned value: "" here was re-applied on every
       # Blueprint sync and wiped the dashboard value (ads.txt went 404 after the 19.1.2 render.yaml change).
       - key: ADSENSE_PUBLISHER_ID
         sync: false
-      # ECPay AIO top-up (D43-D52). Merchant id / HashKey / HashIV live only in the dashboard (sync:false);
+      # P2 (platform backend): ECPay top-up. Not used by the P1 gateway. (D43-D52) Merchant id / HashKey / HashIV live only in the dashboard (sync:false);
       # an empty merchant id closes top-up. ECPAY_ENV picks payment-stage vs payment (stage | prod).
       - key: ECPAY_MERCHANT_ID
         sync: false
@@ -57,13 +73,62 @@ services:
       # Streamer donate link (https://p.ecpay.com.tw/...). Set = shop uses the link and the donate webhook; AIO checkout off.
       - key: ECPAY_DONATE_URL
         sync: false
-      # Origin used in ReturnURL / OrderResultURL / ClientBackURL (default https://daywar.net).
+      # P2 (platform backend). Origin used in ReturnURL / OrderResultURL / ClientBackURL (default https://daywar.net).
+      - key: APP_PUBLIC_BASE_URL
+        sync: false
+
+  # DAYWAR ver.S (tower defence): Spring Boot 3.2 / Java 17 API that also serves the single-file Vite build
+  # (games/vers/backend/Dockerfile). Reached only through the lofight gateway at /vers/ and /api/csg/v1/.
+  - type: web
+    runtime: docker
+    name: daywar-vers
+    branch: main
+    plan: starter
+    region: singapore # same region as lofight and the database (private network)
+    dockerfilePath: ./games/vers/backend/Dockerfile
+    dockerContext: . # repo root: the image builds the front end too (root .dockerignore limits the context)
+    buildFilter:
+      paths:
+        - games/vers/src/**
+        - games/vers/scripts/**
+        - games/vers/backend/**
+        - games/vers/public/**
+        - games/vers/package*.json
+        - games/vers/vite.config.js
+        - games/vers/index.html
+        - .dockerignore
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lofight-db
+          property: connectionString
+      # Must equal lofight's JWT_SECRET_KEY (tokens issued by one service are verified by the other). Do NOT use
+      # generateValue here: it would create a different secret. Copy the value from lofight in the dashboard.
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: ADSENSE_PUBLISHER_ID
+        sync: false
+      - key: ECPAY_MERCHANT_ID
+        sync: false
+      - key: ECPAY_HASH_KEY
+        sync: false
+      - key: ECPAY_HASH_IV
+        sync: false
+      - key: ECPAY_ENV
+        sync: false
+      # Must stay false on the production site: true would let the public test merchant / SimulatePaid be accepted.
+      - key: ECPAY_ALLOW_TEST_MERCHANT
+        value: "false"
+      - key: ECPAY_DONATE_URL
+        sync: false
       - key: APP_PUBLIC_BASE_URL
         sync: false
 
 databases:
   - name: lofight-db
-    plan: free # expires 30 days after creation (+14-day grace), 1 GB; https://render.com/docs/free
+    plan: 0.1c-256mb
     region: singapore
     postgresMajorVersion: "16" # matches local docker-compose postgres:16
     databaseName: lofight

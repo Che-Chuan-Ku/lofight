@@ -1,25 +1,34 @@
-# Docker build context = repo root (backend/Dockerfile). Allow-list: only what the image build needs.
+# Docker build context = repo root (games/vers/backend/Dockerfile). Allow-list: only what the image build needs.
 # Secrets (.env.local, backend/.env, any .env*) and local artifacts must never enter the context.
 *
-!package.json
-!package-lock.json
-!index.html
-!vite.config.js
-!src/
-!scripts/
-!backend/
+!games/
+!games/vers/
+!games/vers/package.json
+!games/vers/package-lock.json
+!games/vers/index.html
+!games/vers/vite.config.js
+!games/vers/src/
+!games/vers/scripts/
+!games/vers/backend/
 # build-pages.mjs copies these into dist/assets. The allow-list must name each parent
 # directory or Docker will not re-include files under an excluded directory.
-!public/
-!public/assets/
-!public/assets/logo-sprite.png
-!public/assets/game-thumb-daywar.png
+!games/vers/public/
+!games/vers/public/assets/
+!games/vers/public/assets/logo-sprite.png
+!games/vers/public/assets/game-thumb-daywar.png
+# Platform service (platform/Dockerfile): site build script + content + assets, nginx templates, entrypoint.
+!platform/
+!platform/site/
+!platform/nginx/
+!platform/docker-entrypoint.sh
 **/.env*
 **/node_modules
 **/.DS_Store
-dist
-backend/target
-backend/src/test
-backend/.env*
-backend/_module-state.yml
-backend/DEPLOY.md
+games/vers/dist
+games/vers/backend/target
+games/vers/backend/src/test
+games/vers/backend/.env*
+games/vers/backend/_module-state.yml
+games/vers/backend/DEPLOY.md
+platform/dist
+platform/site/node_modules

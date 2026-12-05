@@ -4,16 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-DayWar（repo 名 lofight）：HTML5 canvas 塔防遊戲，React 19 + Vite 8 前端，Spring Boot 3.2 / Java 17 後端，PostgreSQL。
-前後端打包成**同一個 Docker image**，部署在 Render（`render.yaml` Blueprint，push `main` 自動部署）。語言：UI 文案繁體中文，程式註解英文。
+DAYWAR（repo 名 lofight）：個人創作平台，monorepo。`platform/` 是平台服務（nginx gateway＋選擇頁與隱私權／條款／聯絡頁，網域根路徑）；`games/vers/` 是塔防遊戲「DAYWAR ver.S」（HTML5 canvas，React 19 + Vite 8 前端，Spring Boot 3.2 / Java 17 後端，PostgreSQL），掛在 `/vers/`，API 在 `/api/csg/v1`。
+每個服務各自一個 Docker image，部署在 Render（`render.yaml` Blueprint，push `main` 自動部署）：服務 `lofight`＝平台（持有網域），`daywar-vers`＝塔防。平台 nginx 以環境變數 `VERS_UPSTREAM` 把 `/vers/**` 與 `/api/csg/v1/**` 原路徑轉給塔防。語言：UI 文案繁體中文，程式註解英文。
+平台化的分期計畫與裁決：`games/vers/specs/plans/daywar-platform/執行計畫.md`。本機整套：repo 根目錄 `docker compose -f docker-compose.platform.yml up -d --build`（入口 http://localhost:8088）。
 
 ## 版號規則（每次 commit 都要改）
 
-每個 commit 前先改版號，三處同步：`package.json`（用 `npm version X.Y.Z --no-git-tag-version`，會連 `package-lock.json` 一起改）與 `backend/pom.xml` 第 16 行 `<version>`。遊戲右下角顯示的版號來自 package.json。
+每個 commit 前先改版號，三處同步：`games/vers/package.json`（用 `npm version X.Y.Z --no-git-tag-version`，會連 `package-lock.json` 一起改）與 `games/vers/backend/pom.xml` 第 16 行 `<version>`。遊戲右下角顯示的版號來自 games/vers/package.json。
 
-**版號同時是賽季鍵**：後端從 `backend/pom.xml` 版號取「大.中」當排行榜 boardVersion（`game.build-version` 由 Maven resource filtering 填入，無法解析則啟動失敗）。升**大版本或中版本**＝開新賽季：部署後後端啟動時會自動把上一賽季（最早 19.0）兩榜前 5 名的已綁定玩家發放 1,200／800／400／200／100 金幣，**不可撤回**，升版前先確認排行榜狀態。小版本不切賽季。
+**版號同時是賽季鍵**：後端從 `games/vers/backend/pom.xml` 版號取「大.中」當排行榜 boardVersion（`game.build-version` 由 Maven resource filtering 填入，無法解析則啟動失敗）。升**大版本或中版本**＝開新賽季：部署後後端啟動時會自動把上一賽季（最早 19.0）兩榜前 5 名的已綁定玩家發放 1,200／800／400／200／100 金幣，**不可撤回**，升版前先確認排行榜狀態。小版本不切賽季。
 
-每次升版同時在 `src/content/changelog.js` 新增該版摘要（首頁「開發者日誌」頁顯示；玩家視角、不寫數值與機制；語氣冷傲幽默）。**合併 main 前，該版日誌文案必須先給使用者看過並確認。**
+每次升版同時在 `games/vers/src/content/changelog.js` 新增該版摘要（首頁「開發者日誌」頁顯示；玩家視角、不寫數值與機制；語氣冷傲幽默）。**合併 main 前，該版日誌文案必須先給使用者看過並確認。**
 
 | 位 | 何時進位 | 例子 |
 |---|---|---|
@@ -23,7 +24,10 @@ DayWar（repo 名 lofight）：HTML5 canvas 塔防遊戲，React 19 + Vite 8 前
 
 ## 常用指令
 
+塔防所有檔案在 `games/vers/`（monorepo；repo 根目錄只留 `render.yaml`、`.dockerignore`、`.gitignore`、`CLAUDE.md`、`README.md`）。以下指令與「架構要點」「寫碼規則」中的路徑，除特別標明 repo 根目錄外，一律相對 `games/vers/`。
+
 ```bash
+cd games/vers
 npm run dev                          # Vite，預設 MSW 假後端（src/mocks），不需後端
 VITE_API_MOCK=false npm run dev      # 連真後端：/api 代理到 API_PROXY_TARGET（預設 http://localhost:8080）
 npm run build                        # 單檔 dist/index.html（vite-plugin-singlefile）
@@ -33,7 +37,7 @@ npx playwright test tests/e2e/mock/economy.spec.js --project=mock   # 單一 spe
 npx playwright test --project=mock -g "閃電球"                        # 依標題過濾
 npm run test:e2e:backend             # 對真後端（E2E_BACKEND_URL，預設 http://localhost:18080）
 
-cd backend && docker compose up -d --build        # 本機後端 + Postgres（port 8080/5432），image 內含前端
+(cd backend && docker compose up -d --build)        # 本機後端 + Postgres（port 8080/5432），image 內含前端
 backend/mvnw -q clean test -Dtest=RunCucumberTest -Dcucumber.filter.tags="not @ignore"   # 後端 e2e（Testcontainers，需 docker）
 bash integration-test/run.sh         # 全端整合測試：起獨立 docker stack，Playwright 打真後端，證據到 integration-test/evidence/$IT_DATE
 ```
@@ -42,7 +46,7 @@ bash integration-test/run.sh         # 全端整合測試：起獨立 docker sta
 
 ## 架構要點
 
-**單一服務部署**：`backend/Dockerfile`（build context = repo 根目錄，`.dockerignore` 白名單）先用 Node 階段 `npm run build`，再 Maven 打 jar；Spring Boot 同時提供 `/`（頁面）與 `/api/csg/v1`。`backend/docker-entrypoint.sh` 啟動時把 `GOOGLE_CLIENT_ID`、`ADSENSE_PUBLISHER_ID` 寫進 `index.html` 的 `<meta>`、把 Render 的 `DATABASE_URL`/`PORT` 轉成 Spring 變數、產生 `/ads.txt`。所以**換 ID 只要重新部署，不用重 build**。`ADSENSE_PUBLISHER_ID` 留空＝廣告功能關閉（無 script、商店無卡片、API 回 eco003）。前端 `src/lib/env.js` 先讀 meta，dev 才退回 `VITE_*`。
+**塔防服務**：`games/vers/backend/Dockerfile`（build context = repo 根目錄，根目錄 `.dockerignore` 白名單；本機驗證：repo 根目錄 `docker build -f games/vers/backend/Dockerfile .`）先用 Node 階段 `npm run build`，再 Maven 打 jar；Spring Boot 同時提供 `/vers/`（頁面，靜態檔在 `/app/static/vers/`；`/` 會轉到 `/vers/`）與 `/api/csg/v1`。`backend/docker-entrypoint.sh` 啟動時把 `GOOGLE_CLIENT_ID`、`ADSENSE_PUBLISHER_ID` 寫進 `index.html` 的 `<meta>`、把 Render 的 `DATABASE_URL`/`PORT` 轉成 Spring 變數。`/ads.txt`、根 `robots.txt`／`sitemap.xml` 由平台（`platform/docker-entrypoint.sh`、`platform/site/build.mjs`）提供。所以**換 ID 只要重新部署，不用重 build**。`ADSENSE_PUBLISHER_ID` 留空＝廣告功能關閉（無 script、商店無卡片、API 回 eco003）。前端 `src/lib/env.js` 先讀 meta，dev 才退回 `VITE_*`。
 
 **前端分層**（`src/`）
 - `game/`：純引擎，無 React。`constants.js`（BOSS_PLAN、EXTRA_PLAN、STORM、SECRET_BOSS、LASER 等所有數值）、`engine.js`（狀態 `S`、update loop、門/魔王/技能/結算摘要）、`render.js`、`abilities.js`（門與「?」選項）、`tiles.js`/`path.js`。
