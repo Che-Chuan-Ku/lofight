@@ -1,0 +1,348 @@
+/* Shared site chrome skeleton: platform pages, DAYWAR ver.S game page and its content pages.
+   Single source: platform/site/build.mjs and games/vers (src/styles/site.css via @import, scripts/build-pages.mjs)
+   all read this file. Values are copied from design-mockups/base.css (owner-approved design).
+   Rules:
+   - Every class is prefixed sc- and every variable --sc-, so nothing here can reach the game UI inside #root.
+   - No bare element selectors (body, a, img, h1...). Pages without a game put class="sc-doc" on <body>.
+   - Themes (theme-*.css in this folder) only override the --sc-* colour/font variables below.
+   Breakpoints: 480 / 768 / 1024. Every tap target is at least 44px tall. */
+
+:root {
+  /* ---- Theme variables (overridden per theme) ---- */
+  --sc-bg: #121212;
+  --sc-surface-1: #181818;
+  --sc-surface-2: #1f1f1f;
+  --sc-surface-3: #272727;
+  --sc-line: #2a2a2a;
+  --sc-line-strong: #3a3a3a;
+  --sc-text: #ffffff;
+  --sc-text-2: #b3b3b3;
+  --sc-mark-color: #ffffff;
+  --sc-accent: #ffffff;
+  --sc-accent-ink: #000000;
+  --sc-cta: #ffffff;
+  --sc-cta-ink: #000000;
+  --sc-cta-hover: #e6e6e6;
+  --sc-focus: #ffffff;
+  --sc-ghost-line: #6b6b6b;
+  --sc-header-bg: rgba(18, 18, 18, 0.92);
+  --sc-footer-bg: var(--sc-bg);
+  --sc-game-name-color: var(--sc-text);
+  --sc-link: var(--sc-accent);
+  --sc-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --sc-font-body: "Noto Sans TC", system-ui, sans-serif;
+  --sc-font-display: "Noto Sans TC", system-ui, sans-serif;
+  --sc-heading-weight: 900;
+  --sc-heading-tracking: 0;
+
+  /* ---- Fixed skeleton (not themed) ---- */
+  --sc-font-mark: "Noto Sans TC", system-ui, sans-serif;   /* shared DAYWAR wordmark */
+  --sc-header-h: 56px;
+  --sc-touch: 44px;
+  --sc-r-btn: 10px;
+  --sc-r-card: 16px;
+  --sc-r-sm: 8px;
+  --sc-r-md: 12px;
+  --sc-gutter: 16px;
+  --sc-maxw: 1200px;
+  --sc-rail-w: 216px;
+}
+
+/* ---------- Document (pages without a game) ---------- */
+.sc-doc {
+  margin: 0;
+  background: var(--sc-bg);
+  color: var(--sc-text);
+  font: 400 16px/1.75 var(--sc-font-body);
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
+}
+.sc-doc *, .sc-doc *::before, .sc-doc *::after { box-sizing: border-box; }
+.sc-doc :focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
+.sc-doc [id] { scroll-margin-top: calc(var(--sc-header-h) + 16px); }
+#main:focus { outline: none; }
+
+.sc-sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+/* Skip link: hidden until it receives keyboard focus */
+.sc-skip {
+  position: absolute; z-index: 60; left: 8px; top: -80px;
+  display: inline-flex; align-items: center; min-height: var(--sc-touch); padding: 0 16px;
+  background: var(--sc-cta); color: var(--sc-cta-ink); border-radius: var(--sc-r-btn);
+  font: 700 15px/1 var(--sc-font-body); text-decoration: none;
+}
+.sc-skip:focus { top: 8px; }
+
+/* ---------- Header ---------- */
+.sc-header {
+  position: sticky; top: 0; z-index: 30;
+  box-sizing: border-box;
+  height: calc(var(--sc-header-h) + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  background: var(--sc-header-bg);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--sc-line);
+  font-family: var(--sc-font-body);
+}
+/* Game page: the header scrolls away with the page (the fixed-size stage needs the height). */
+.sc-header--static { position: relative; }
+.sc-header__inner {
+  box-sizing: border-box;
+  max-width: var(--sc-maxw); height: var(--sc-header-h); margin: 0 auto;
+  padding: 0 var(--sc-gutter);
+  display: flex; align-items: center; gap: 12px;
+}
+.sc-brandmark {
+  display: inline-flex; align-items: center; min-height: var(--sc-touch);
+  padding: 0 4px; margin-left: -4px;
+  font: 900 13px/1 var(--sc-font-mark); letter-spacing: 0.16em;
+  color: var(--sc-mark-color); text-decoration: none; flex: none; transition: color .15s;
+}
+.sc-brandmark:hover { color: var(--sc-text); }
+/* Game name links to the game home; the 22px divider is drawn so the link itself keeps a 44px tap height. */
+.sc-game-name {
+  position: relative; display: inline-flex; align-items: center; flex: none;
+  min-height: var(--sc-touch); padding-left: 12px; margin-left: 4px;
+  font: 400 20px/1 var(--sc-font-display); letter-spacing: var(--sc-heading-tracking); font-synthesis: none;
+  color: var(--sc-game-name-color); white-space: nowrap; text-decoration: none;
+}
+.sc-game-name::before {
+  content: ""; position: absolute; left: 0; top: 50%; height: 22px; margin-top: -11px;
+  border-left: 1px solid var(--sc-line-strong);
+}
+.sc-nav { display: none; align-items: center; gap: 2px; margin-left: 8px; }
+.sc-nav a {
+  display: inline-flex; align-items: center; min-height: var(--sc-touch);
+  padding: 0 8px; border-radius: var(--sc-r-sm);
+  font-size: 14px; font-weight: 500; color: var(--sc-text-2); text-decoration: none; white-space: nowrap;
+}
+.sc-nav a:hover, .sc-nav a[aria-current] { color: var(--sc-text); background: var(--sc-surface-2); }
+.sc-header-actions { display: none; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+
+.sc-menu-btn {
+  margin-left: auto; width: var(--sc-touch); height: var(--sc-touch); padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  border: 0; background: transparent; font: inherit;
+  border-radius: var(--sc-r-btn); cursor: pointer; color: var(--sc-text);
+}
+.sc-menu-btn:hover { background: var(--sc-surface-2); }
+.sc-menu-icon, .sc-menu-icon::before, .sc-menu-icon::after {
+  display: block; width: 20px; height: 2px; background: currentColor; border-radius: 2px;
+  transition: transform .15s, background .15s;
+}
+.sc-menu-icon { position: relative; }
+.sc-menu-icon::before, .sc-menu-icon::after { content: ""; position: absolute; left: 0; }
+.sc-menu-icon::before { top: -6px; }
+.sc-menu-icon::after { top: 6px; }
+.sc-menu-btn[aria-expanded="true"] .sc-menu-icon { background: transparent; }
+.sc-menu-btn[aria-expanded="true"] .sc-menu-icon::before { top: 0; transform: rotate(45deg); }
+.sc-menu-btn[aria-expanded="true"] .sc-menu-icon::after { top: 0; transform: rotate(-45deg); }
+
+/* Mobile drawer: toggled by drawer.js (class .is-open); html.sc-nav-open locks background scroll */
+html.sc-nav-open { overflow: hidden; }
+.sc-drawer {
+  display: none; position: fixed; z-index: 25; box-sizing: border-box;
+  top: calc(var(--sc-header-h) + env(safe-area-inset-top, 0px)); left: 0; right: 0; bottom: 0;
+  overflow-y: auto; background: var(--sc-bg);
+  padding: 16px var(--sc-gutter) calc(32px + env(safe-area-inset-bottom, 0px));
+  font-family: var(--sc-font-body); line-height: 1.75;
+}
+.sc-drawer.is-open { display: flex; flex-direction: column; gap: 4px; }
+.sc-drawer .sc-btn { width: 100%; }
+.sc-drawer .sc-btn + .sc-drawer__link { margin-top: 12px; }
+.sc-drawer__link {
+  display: flex; align-items: center; min-height: 48px; padding: 0 12px;
+  border-radius: var(--sc-r-sm); font-size: 16px; font-weight: 500; text-decoration: none; color: var(--sc-text);
+}
+.sc-drawer__link:hover, .sc-drawer__link[aria-current] { background: var(--sc-surface-2); }
+.sc-drawer__spacer { flex: 1; min-height: 24px; }
+.sc-drawer__back {
+  display: flex; align-items: center; min-height: var(--sc-touch); padding: 0 12px;
+  border-top: 1px solid var(--sc-line); font-size: 14px; font-weight: 500; color: var(--sc-text-2); text-decoration: none;
+}
+.sc-drawer__back:hover { color: var(--sc-text); }
+
+/* ---------- Buttons ---------- */
+.sc-btn {
+  box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--sc-touch); padding: 0 20px;
+  border: 1px solid transparent; border-radius: var(--sc-r-btn);
+  font: 700 15px/1 var(--sc-font-body); letter-spacing: 0.02em;
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.sc-btn--primary { background: var(--sc-cta); color: var(--sc-cta-ink); }
+.sc-btn--primary:hover { background: var(--sc-cta-hover); }
+.sc-btn--ghost { background: transparent; color: var(--sc-text); border-color: var(--sc-ghost-line); }
+.sc-btn--ghost:hover { background: var(--sc-surface-2); }
+.sc-btn--block { width: 100%; }
+
+/* ---------- Page ---------- */
+.sc-page { box-sizing: border-box; max-width: var(--sc-maxw); margin: 0 auto; padding: 40px var(--sc-gutter) 0; }
+.sc-page > section + section { margin-top: 56px; }
+.sc-page h1, .sc-page h2, .sc-page h3 {
+  margin: 0; font-family: var(--sc-font-display); font-weight: var(--sc-heading-weight);
+  letter-spacing: var(--sc-heading-tracking); font-synthesis: none; line-height: 1.25; color: var(--sc-text);
+}
+.sc-page h1 { font-size: 28px; }
+.sc-page h2 { font-size: 22px; }
+.sc-page h3 { font-size: 18px; }
+.sc-lead { margin: 12px 0 0; font-size: 16px; color: var(--sc-text-2); max-width: 60ch; }
+
+/* In-page table of contents: a row of chips */
+.sc-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; }
+.sc-chips a {
+  display: inline-flex; align-items: center; min-height: var(--sc-touch); padding: 0 14px;
+  background: var(--sc-surface-1); border: 1px solid var(--sc-line); border-radius: 999px;
+  font-size: 14px; font-weight: 500; color: var(--sc-text-2); text-decoration: none; white-space: nowrap;
+}
+.sc-chips a:hover { color: var(--sc-text); background: var(--sc-surface-2); }
+
+/* ---------- Card grids (platform) ---------- */
+.sc-card-grid { display: grid; grid-template-columns: 1fr; gap: 16px; list-style: none; margin: 0; padding: 0; }
+
+/* Game tile: media on top, body below (card colours come from the theme) */
+.sc-game-card {
+  position: relative; display: flex; flex-direction: column; height: 100%;
+  background: var(--sc-card-bg, var(--sc-surface-1)); color: var(--sc-card-ink, var(--sc-text));
+  border: 1px solid var(--sc-card-line, var(--sc-line)); border-radius: var(--sc-r-card);
+  overflow: hidden; transition: transform .15s, box-shadow .15s;
+}
+.sc-game-card:hover { transform: translateY(-2px); box-shadow: var(--sc-shadow-card); }
+.sc-game-card__media { aspect-ratio: 16 / 9; position: relative; overflow: hidden; background: var(--sc-card-media-bg, var(--sc-surface-2)); }
+.sc-game-card__media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sc-game-card__body { display: flex; flex-direction: column; gap: 8px; flex: 1; padding: 16px 20px 20px; }
+.sc-page .sc-game-card h2 {
+  font-family: var(--sc-card-font, var(--sc-font-display)); font-weight: var(--sc-card-heading-weight, var(--sc-heading-weight));
+  font-size: 22px; color: var(--sc-card-title, var(--sc-card-ink, var(--sc-text)));
+}
+.sc-game-card p { margin: 0; font-size: 15px; line-height: 1.7; color: var(--sc-card-ink-2, var(--sc-text-2)); flex: 1; }
+.sc-game-card .sc-btn { margin-top: 12px; align-self: flex-start; }
+.sc-game-card .sc-btn--card { background: var(--sc-card-btn-bg, var(--sc-cta)); color: var(--sc-card-btn-ink, var(--sc-cta-ink)); }
+.sc-game-card .sc-btn--card:hover { filter: brightness(1.08); }
+/* Stretched link: the whole card is clickable through the button's pseudo-element */
+.sc-game-card .sc-btn--card::after { content: ""; position: absolute; inset: 0; }
+.sc-game-card:has(.sc-btn--card:focus-visible) { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
+.sc-game-card .sc-btn--card:focus-visible { outline-offset: -2px; }
+
+/* ---------- Content page (prose + FAQ) ---------- */
+.sc-prose { max-width: 720px; }
+.sc-section { max-width: 720px; margin-top: 48px; }
+.sc-section > h2 { margin-bottom: 16px; }
+.sc-section h3 { margin: 24px 0 8px; }
+.sc-prose p, .sc-section p { margin: 0 0 16px; color: var(--sc-text); }
+.sc-prose ul, .sc-section ul { margin: 0 0 16px; padding-left: 1.3em; }
+.sc-prose li + li, .sc-section li + li { margin-top: 6px; }
+.sc-prose a:not([class]), .sc-section a:not([class]), .sc-inline-link {
+  display: inline-block; min-height: var(--sc-touch); padding: 10px 4px; margin: 0 -2px;
+  line-height: 24px; font-weight: 700; color: var(--sc-link); text-decoration: underline; text-underline-offset: 4px;
+}
+.sc-meta { color: var(--sc-text-2); font-size: 14px; }
+.sc-faq { display: grid; gap: 8px; }
+.sc-faq details { background: var(--sc-surface-1); border: 1px solid var(--sc-line); border-radius: var(--sc-r-md); }
+.sc-faq summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: var(--sc-touch); padding: 8px 16px; cursor: pointer; list-style: none; font-weight: 700;
+}
+.sc-faq summary::-webkit-details-marker { display: none; }
+.sc-faq summary::after { content: "+"; content: "+" / ""; font-size: 20px; color: var(--sc-text-2); flex: none; }
+.sc-faq details[open] summary::after { content: "\2212"; content: "\2212" / ""; }
+.sc-faq__answer { padding: 0 16px 16px; }
+.sc-faq__answer p, .sc-faq__answer ul { color: var(--sc-text-2); font-size: 15px; }
+.sc-faq__answer > :last-child { margin-bottom: 0; }
+
+/* ---------- Footer ---------- */
+.sc-footer {
+  margin-top: 64px; background: var(--sc-footer-bg); border-top: 1px solid var(--sc-line);
+  font-family: var(--sc-font-body); line-height: 1.75;
+}
+.sc-footer__inner {
+  box-sizing: border-box; max-width: var(--sc-maxw); margin: 0 auto;
+  padding: 24px var(--sc-gutter) calc(32px + env(safe-area-inset-bottom, 0px));
+}
+.sc-footer-row { display: flex; flex-wrap: wrap; gap: 0 4px; margin-left: -12px; }
+.sc-footer-row + .sc-footer-row { margin-top: 4px; }
+.sc-footer-row a {
+  display: inline-flex; align-items: center; min-height: var(--sc-touch); padding: 0 12px;
+  border-radius: var(--sc-r-sm); font-size: 14px; font-weight: 500; color: var(--sc-text-2); text-decoration: none;
+}
+.sc-footer-row a:hover, .sc-footer-row a[aria-current] { color: var(--sc-text); background: var(--sc-surface-1); }
+.sc-footer-meta { margin: 16px 0 0; font-size: 13px; color: var(--sc-text-2); }
+
+/* ---------- Side rail (game pages, desktop) ----------
+   Pages with <body class="sc-has-rail"> swap the top header for a fixed left rail from 1024px up, so a
+   fixed-height game stage gets the full viewport height. */
+.sc-rail { display: none; }
+.sc-rail__nav { display: flex; flex-direction: column; gap: 2px; margin-top: 16px; }
+.sc-rail__nav a {
+  display: flex; align-items: center; min-height: var(--sc-touch); padding: 0 12px;
+  border-radius: var(--sc-r-btn); color: var(--sc-text-2); font-size: 15px; font-weight: 500; text-decoration: none;
+}
+.sc-rail__nav a:hover, .sc-rail__nav a[aria-current] { color: var(--sc-text); background: var(--sc-surface-2); }
+.sc-rail__spacer { flex: 1; }
+/* Deliberately quiet: plain text at the very bottom of the rail. */
+.sc-rail__back {
+  display: flex; align-items: center; min-height: var(--sc-touch); padding: 0 12px;
+  color: var(--sc-text-2); font-size: 14px; font-weight: 500; text-decoration: none; border-top: 1px solid var(--sc-line);
+}
+.sc-rail__back:hover { color: var(--sc-text); }
+
+/* Quiet square exit to all games, used outside a game stage (tablet stage corner, in-game menus). */
+.sc-exit {
+  display: none; align-items: center; justify-content: center; box-sizing: border-box;
+  width: var(--sc-touch); height: var(--sc-touch); border-radius: var(--sc-r-btn);
+  color: var(--sc-text-2); opacity: .55; text-decoration: none;
+}
+.sc-exit:hover, .sc-exit:focus-visible { opacity: 1; background: var(--sc-surface-2); }
+.sc-exit svg { width: 18px; height: 18px; }
+
+/* ---------- Breakpoints ---------- */
+@media (min-width: 480px) {
+  .sc-platform-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 768px) {
+  :root { --sc-gutter: 24px; }
+  .sc-menu-btn, .sc-drawer, .sc-drawer.is-open { display: none; }
+  .sc-nav { display: flex; }
+  .sc-header-actions { display: flex; }
+  .sc-page { padding-top: 56px; }
+  .sc-page h1 { font-size: 36px; }
+  .sc-page h2 { font-size: 24px; }
+  .sc-footer__inner { padding-top: 32px; }
+}
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  /* Tight tablet header: keep wordmark, name, 4 links and a button on one line */
+  .sc-header__inner { gap: 8px; }
+  .sc-nav { margin-left: 0; gap: 0; }
+  .sc-nav a { padding: 0 6px; }
+  .sc-header-actions .sc-btn { padding: 0 14px; }
+}
+@media (min-width: 1024px) {
+  .sc-page h1 { font-size: 44px; }
+  .sc-platform-grid { grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .sc-nav { gap: 4px; }
+  .sc-nav a { padding: 0 12px; }
+
+  .sc-has-rail { padding-left: var(--sc-rail-w); }
+  .sc-has-rail .sc-header, .sc-has-rail .sc-drawer { display: none; }
+  .sc-has-rail .sc-rail {
+    box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 8px;
+    position: fixed; z-index: 20; top: 0; bottom: 0; left: 0; width: var(--sc-rail-w);
+    padding: 20px 16px 16px; overflow-y: auto;
+    background: var(--sc-footer-bg, var(--sc-surface-1)); border-right: 1px solid var(--sc-line);
+    font-family: var(--sc-font-body); line-height: 1.75;
+  }
+  .sc-rail .sc-brandmark { align-self: flex-start; }
+  .sc-rail .sc-game-name { align-self: flex-start; margin: 0 0 4px; padding: 0; }
+  .sc-rail .sc-game-name::before { display: none; }
+  .sc-rail .sc-btn { width: 100%; margin-top: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-doc *, .sc-header *, .sc-drawer *, .sc-rail *, .sc-footer *, .sc-game-card, .sc-brandmark, .sc-exit {
+    transition: none !important; animation: none !important;
+  }
+}

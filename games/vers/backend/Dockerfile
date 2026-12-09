@@ -3,10 +3,13 @@
 # the root .dockerignore keeps .env*, node_modules, specs, tests and other non-build files out of the context.
 
 # Stage 1: front end -> dist/index.html (single file). Node matches .node-version.
+# Repo layout is kept under /web (game in /web/games/vers) so src/styles/site.css, src/site-chrome.js and
+# scripts/build-pages.mjs find the shared site chrome at ../../shared/site-chrome/ (relative to games/vers).
 FROM node:22.12.0-alpine AS web
-WORKDIR /web
+WORKDIR /web/games/vers
 COPY games/vers/package.json games/vers/package-lock.json ./
 RUN npm ci --no-audit --no-fund
+COPY shared/site-chrome/ /web/shared/site-chrome/
 COPY games/vers/index.html games/vers/vite.config.js ./
 COPY games/vers/src/ src/
 # scripts/build-pages.mjs writes the D41 static pages (guide / bosses / faq / about / updates / privacy, robots.txt, sitemap.xml) into dist/
@@ -47,7 +50,7 @@ COPY --from=build /workspace/target/api-*.jar /app/app.jar
 # Page template keeps the __GOOGLE_CLIENT_ID__ placeholder; docker-entrypoint.sh renders it into /app/static
 # (served at /vers/ and /vers/index.html) with the runtime GOOGLE_CLIENT_ID. The rest of dist/ (D41 static pages,
 # sitemap.xml, assets/) is copied as-is into /app/static/vers by the entrypoint. The root belongs to the platform service.
-COPY --from=web /web/dist/ /app/web/
+COPY --from=web /web/games/vers/dist/ /app/web/
 # Entrypoint maps Render's DATABASE_URL / PORT onto the Spring settings (local compose passes DB_* directly).
 COPY games/vers/backend/docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN chmod 755 /app/docker-entrypoint.sh

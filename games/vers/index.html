@@ -13,44 +13,46 @@
 <!-- Fonts load once. Static pages use the same family from build-pages.mjs (weights 500 and 700). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Noto+Sans+TC:wght@500;700;900&display=swap">
 </head>
-<body class="home">
-<a class="skip" href="/vers/intro.html">跳到遊戲介紹</a>
-<header class="site-header" id="site-header">
-  <div class="header-inner">
-    <a class="brand" href="/vers/"><img class="brand-sprite" src="/vers/assets/logo-sprite.png" width="32" height="32" alt="">DAYWAR ver.S</a>
-    <nav class="nav-primary" aria-label="主要">
-      <a href="/vers/intro.html">遊戲介紹</a>
-      <a href="/vers/guide.html">遊戲指南</a>
-      <a href="/vers/bosses.html">魔王攻略</a>
-      <a href="/vers/faq.html">常見問題</a>
-      <a href="/">更多遊戲</a>
+<body class="home sc-has-rail">
+<a class="skip sc-skip" href="#main">跳到主要內容</a>
+<!-- Site chrome (shared/site-chrome). #site-header, .stage-region, #game-frame and the 767px line are read by
+     hooks/useGame.js; from 1024px the rail replaces the header (display:none, so the game measures 0 for it). -->
+<header class="site-header sc-header sc-header--static" id="site-header">
+  <div class="sc-header__inner">
+    <a class="sc-brandmark" href="/" aria-label="DAYWAR 所有遊戲" title="所有遊戲">DAYWAR</a>
+    <a class="sc-game-name" href="/vers/" aria-current="page">DAYWAR ver.S</a>
+    <nav class="nav-primary sc-nav" aria-label="主要導覽">
+      <a href="/vers/intro.html">遊戲介紹</a><a href="/vers/guide.html">遊戲指南</a><a href="/vers/bosses.html">魔王攻略</a><a href="/vers/faq.html">常見問題</a>
     </nav>
-    <div class="header-actions">
-      <a class="btn-cta" href="#stage">開始遊戲</a>
-      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-drawer" aria-label="開啟選單">
-        <span></span><span></span><span></span>
-      </button>
-    </div>
+    <button class="menu-btn sc-menu-btn" type="button" aria-expanded="false" aria-controls="site-drawer" aria-label="開啟選單"><span class="sc-menu-icon"></span></button>
   </div>
 </header>
-<div class="nav-drawer" id="site-drawer">
-  <nav aria-label="主要">
+<nav class="nav-drawer sc-drawer" id="site-drawer" aria-label="選單">
+  <a class="sc-drawer__link" href="/vers/intro.html">遊戲介紹</a>
+  <a class="sc-drawer__link" href="/vers/guide.html">遊戲指南</a>
+  <a class="sc-drawer__link" href="/vers/bosses.html">魔王攻略</a>
+  <a class="sc-drawer__link" href="/vers/faq.html">常見問題</a>
+  <a class="sc-drawer__link" href="/vers/updates.html">開發者日誌</a>
+  <div class="sc-drawer__spacer"></div>
+  <a class="sc-drawer__back" href="/">所有遊戲</a>
+</nav>
+<!-- Desktop rail. Game page: no start or login button here, the game right next to it has both. -->
+<aside class="sc-rail" aria-label="遊戲導覽">
+  <a class="sc-brandmark" href="/" aria-label="DAYWAR 所有遊戲" title="所有遊戲">DAYWAR</a>
+  <a class="sc-game-name" href="/vers/" aria-current="page">DAYWAR ver.S</a>
+  <nav class="sc-rail__nav" aria-label="主要導覽">
     <a href="/vers/intro.html">遊戲介紹</a>
     <a href="/vers/guide.html">遊戲指南</a>
     <a href="/vers/bosses.html">魔王攻略</a>
     <a href="/vers/faq.html">常見問題</a>
-    <a href="/">更多遊戲</a>
-  </nav>
-  <nav class="drawer-sub" aria-label="網站資訊">
     <a href="/vers/updates.html">開發者日誌</a>
-    <a href="/contact.html">聯絡我們</a>
-    <a href="/terms.html">服務條款</a>
-    <a href="/privacy.html">隱私權政策</a>
   </nav>
-</div>
-<main class="home-main">
+  <div class="sc-rail__spacer"></div>
+  <a class="sc-rail__back" href="/">所有遊戲</a>
+</aside>
+<main class="home-main" id="main" tabindex="-1">
   <section class="stage-region" aria-label="遊戲">
-    <div class="header-sentinel" id="header-sentinel" aria-hidden="true"></div>
+    <a class="sc-exit sc-stage-exit" href="/" aria-label="所有遊戲" title="所有遊戲"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/></svg></a>
     <div class="game-frame" id="game-frame">
       <div class="scroll-escape" aria-hidden="true"></div>
       <div id="root"></div>
@@ -58,19 +60,19 @@
   </section>
 </main>
 <!-- HOME_INTRO: crawlable intro, filled by scripts/build-pages.mjs from src/content/home.js + changelog.js -->
-<footer class="site-footer">
-  <nav aria-label="網站資訊">
-    <div class="foot-row">
-      <a href="/vers/updates.html">開發者日誌</a>
-      <a href="/contact.html">聯絡我們</a>
-    </div>
-    <div class="foot-row">
-      <a href="/terms.html">服務條款</a>
-      <a href="/privacy.html">隱私權政策</a>
-    </div>
-  </nav>
-  <p>© DAYWAR</p>
+<footer class="site-footer sc-footer">
+  <div class="sc-footer__inner">
+    <nav class="sc-footer-row" aria-label="頁尾：遊戲">
+      <a href="/vers/intro.html">遊戲介紹</a><a href="/vers/guide.html">遊戲指南</a><a href="/vers/bosses.html">魔王攻略</a><a href="/vers/faq.html">常見問題</a><a href="/vers/updates.html">開發者日誌</a>
+    </nav>
+    <nav class="sc-footer-row" aria-label="頁尾：站務">
+      <a href="/privacy.html">隱私權政策</a><a href="/terms.html">服務條款</a><a href="/contact.html">聯絡我們</a><a href="/">所有遊戲</a>
+    </nav>
+    <p class="sc-footer-meta">© DAYWAR</p>
+  </div>
 </footer>
+<!-- In-game menu screens only (shop, leaderboard, result...), never during a battle: placed by src/site-chrome.js -->
+<a class="sc-exit sc-game-exit" href="/" aria-label="所有遊戲" title="所有遊戲"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/></svg></a>
 <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

@@ -16,6 +16,9 @@
 !games/vers/public/assets/
 !games/vers/public/assets/logo-sprite.png
 !games/vers/public/assets/game-thumb-daywar.png
+# Site chrome shared by both images (platform/site/build.mjs, games/vers src/styles/site.css + scripts/build-pages.mjs).
+!shared/
+!shared/site-chrome/
 # Platform service (platform/Dockerfile): site build script + content + assets, nginx templates, entrypoint.
 !platform/
 !platform/site/

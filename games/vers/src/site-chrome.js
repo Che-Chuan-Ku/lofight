@@ -1,86 +1,46 @@
-// Site header drawer, and the mobile-home header that slides in after scroll.
-// layout.md Round 8: IntersectionObserver on a sentinel, show at header height,
-// hide 8px earlier, 200ms ease (CSS), prefers-reduced-motion disables the transition.
+// Site chrome behaviour on the game page (/vers/).
+// 1. Mobile drawer: the shared script in shared/site-chrome/drawer.js (same file the static pages inline).
+// 2. Exit to all games on in-game menu screens: the game marks menu screens with #stage[data-menu] (App.jsx) and runs
+//    with body.in-run; during a battle (#stage without data-menu) the exit is never shown. On tablet / desktop it sits
+//    just outside the canvas' top-left corner; when there is no room beside the canvas (phones) it stays hidden.
+import '../../../shared/site-chrome/drawer.js';
 
-const HYST = 8;
+const GAP = 8;
+const SIZE = 44;   // .sc-exit is 44x44 (shared/site-chrome/chrome.css)
 
-function bindDrawer() {
-  const btn = document.querySelector('.menu-btn');
-  const drawer = document.getElementById('site-drawer');
-  if (!btn || !drawer) return;
-  btn.addEventListener('click', () => {
-    const open = drawer.classList.toggle('open');
-    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    btn.setAttribute('aria-label', open ? '關閉選單' : '開啟選單');
-  });
-}
+function bindGameExit() {
+  const exit = document.querySelector('.sc-game-exit');
+  if (!exit) return;
+  const wide = window.matchMedia('(min-width: 768px)');
+  let raf = 0;
 
-function bindHomeHeader() {
-  const header = document.querySelector('.site-header');
-  const sentinel = document.querySelector('.header-sentinel');
-  if (!header || !sentinel) return;
-  const mq = window.matchMedia('(max-width: 767px)');
-  const hideSentinel = document.createElement('div');
-  hideSentinel.className = 'header-sentinel header-sentinel-hide';
-  hideSentinel.setAttribute('aria-hidden', 'true');
-  sentinel.parentNode.insertBefore(hideSentinel, sentinel.nextSibling);
-
-  let shown = false;
-  let showOut = false;
-  let hideIn = true;
-
-  const mobileHome = () => mq.matches && document.body.classList.contains('home');
-  const limit = () => header.offsetHeight || 56;
-
-  function syncHeights() {
-    const h = limit();
-    sentinel.style.height = h + 'px';
-    hideSentinel.style.height = Math.max(1, h - HYST) + 'px';
+  function place() {
+    raf = 0;
+    const stage = document.getElementById('stage');
+    const menu = document.body.classList.contains('in-run') && stage && stage.hasAttribute('data-menu');
+    let ok = false;
+    if (menu && wide.matches) {
+      const r = (document.getElementById('c') || stage).getBoundingClientRect();
+      const left = r.left - SIZE - GAP;
+      if (r.width > 0 && left >= GAP) {
+        exit.style.left = Math.round(left) + 'px';
+        exit.style.top = Math.round(Math.max(GAP, r.top)) + 'px';
+        ok = true;
+      }
+    }
+    exit.classList.toggle('is-placed', ok);
   }
-  function apply() {
-    header.classList.toggle('is-shown', shown);
-  }
-  function fromScroll() {
-    if (!mobileHome()) { shown = false; apply(); return; }
-    const y = window.scrollY;
-    const t = limit();
-    if (!shown && y >= t) shown = true;
-    else if (shown && y < t - HYST) shown = false;
-    apply();
-  }
+  // Measure after the game has resized its canvas (its resize handler runs in the same task).
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(place); };
 
-  syncHeights();
-  if (!('IntersectionObserver' in window)) {
-    window.addEventListener('scroll', fromScroll, { passive: true });
-    window.addEventListener('resize', syncHeights);
-    mq.addEventListener('change', fromScroll);
-    return;
-  }
-
-  const sync = () => {
-    if (!mobileHome()) { shown = false; apply(); return; }
-    if (showOut) shown = true;
-    else if (hideIn) shown = false;
-    apply();
-  };
-  // Show once the full-height sentinel has left the viewport (scrollY >= header height).
-  const showIO = new IntersectionObserver((entries) => {
-    showOut = entries[0] ? !entries[0].isIntersecting : false;
-    sync();
-  }, { threshold: 0 });
-  // Hide only after the shorter sentinel is back in view (8px before the show line).
-  const hideIO = new IntersectionObserver((entries) => {
-    hideIn = entries[0] ? entries[0].isIntersecting : true;
-    sync();
-  }, { threshold: 0 });
-  showIO.observe(sentinel);
-  hideIO.observe(hideSentinel);
-  window.addEventListener('resize', () => { syncHeights(); sync(); });
-  mq.addEventListener('change', sync);
-  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('resize', schedule);
+  new MutationObserver(schedule).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  const root = document.getElementById('root');
+  // Only data-menu: the HUD rewrites text every frame, so childList / style observers would measure during battle.
+  if (root) new MutationObserver(schedule).observe(root, { subtree: true, attributes: true, attributeFilter: ['data-menu'] });
+  schedule();
 }
 
 export function initSiteChrome() {
-  bindDrawer();
-  bindHomeHeader();
+  bindGameExit();
 }

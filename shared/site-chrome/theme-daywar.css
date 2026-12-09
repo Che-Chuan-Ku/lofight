@@ -1,0 +1,30 @@
+/* DAYWAR ver.S theme: near-black layered surfaces, game gold and red as the only accents.
+   Values copied from design-mockups/theme-daywar.css. Used by the game page and its content pages. */
+:root {
+  --sc-bg: #010102;
+  --sc-surface-1: #0f1011;
+  --sc-surface-2: #151618;
+  --sc-surface-3: #1c1e21;
+  --sc-line: rgba(255, 255, 255, 0.08);
+  --sc-line-strong: rgba(255, 255, 255, 0.16);
+  --sc-text: #f3ead6;               /* same cream as the game text */
+  --sc-text-2: #9ca2ae;
+  --sc-mark-color: #8a8a8a;         /* greyscale platform wordmark */
+  --sc-accent: #f2c233;             /* game gold */
+  --sc-accent-ink: #1b1d22;
+  --sc-cta: #d6242c;                /* game red */
+  --sc-cta-ink: #ffffff;
+  --sc-cta-hover: #c81e26;          /* darker on hover keeps white text >= 4.5:1 */
+  --sc-focus: #f2c233;
+  --sc-ghost-line: #5f6166;
+  --sc-header-bg: rgba(1, 1, 2, 0.92);
+  --sc-footer-bg: #07080a;
+  --sc-game-name-color: #f2c233;
+  --sc-link: #f2c233;
+  --sc-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.6);
+  --sc-font-display: "Luckiest Guy", "Noto Sans TC", system-ui, sans-serif;
+  --sc-heading-weight: 900;
+  --sc-heading-tracking: 0.02em;
+}
+/* Luckiest Guy has a single weight: keep the Latin glyphs unbolded and let Chinese fall back to Noto Sans TC 900. */
+.sc-game-name { font-weight: 400; font-synthesis: none; }

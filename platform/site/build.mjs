@@ -1,7 +1,7 @@
 // Platform static site: game picker (index.html) + privacy / terms / contact + robots.txt / sitemap.xml.
 // Zero dependencies. Writes ../dist/ (platform/dist locally, /build/dist in the Docker build).
-// Layout and styles are the platform's own copy of games/vers/scripts/build-pages.mjs and
-// src/styles/{tokens,site}.css (the two sides are maintained separately; nothing is imported across directories).
+// Chrome (header, footer, page and card styles, theme) is the shared single source in shared/site-chrome/, the same
+// files games/vers uses; the Docker build copies that folder next to platform/ (platform/Dockerfile).
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -15,14 +15,13 @@ const { CONTACT } = await import('./content/contact.js');
 const SITE_URL = (process.env.SITE_URL || 'https://daywar.net').replace(/\/+$/, '');
 const SITE = 'DAYWAR';
 const ASSETS = '/assets/platform/';
-const FONTS = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap';
-const CSS = readFileSync(here('./styles/tokens.css'), 'utf8') + '\n' + readFileSync(here('./styles/site.css'), 'utf8');
+// Noto Sans TC for text; Luckiest Guy only for the DAYWAR ver.S card title (same request as the game pages).
+const FONTS = 'https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Noto+Sans+TC:wght@400;500;700;900&display=swap';
+const SHARED = here('../../shared/site-chrome/');
+const CSS = readFileSync(new URL('chrome.css', SHARED), 'utf8') + '\n' + readFileSync(new URL('theme-platform.css', SHARED), 'utf8');
 
-// Platform-level navigation only; each game keeps its own navigation under its own path.
-const PRIMARY = [
-  { file: '', label: '首頁' },
-  { file: 'contact.html', label: '聯絡我們' }
-];
+// Platform-level navigation only (no login yet: the header's right side stays empty); each game keeps its own
+// navigation under its own path.
 const FOOTER = [
   { file: 'privacy.html', label: '隱私權政策' },
   { file: 'terms.html', label: '服務條款' },
@@ -30,34 +29,28 @@ const FOOTER = [
 ];
 const SITEMAP = ['', 'privacy.html', 'terms.html', 'contact.html'];
 
-// Card shape: { id, name, description, thumbnail, href, comingSoon }. Add one entry per new game.
+// Card shape: { id, name, description, media, href }. Each card's colours live in theme-platform.css
+// (.sc-game-card--<id>); media is an <img> or CSS art. Unreleased games are not listed: one strip says more are coming.
 const GAMES = [
   {
-    id: 'vers',
+    id: 'daywar',
     name: 'DAYWAR ver.S',
     description: 'DAYWAR ver.S 是一款打開瀏覽器就能玩的塔防遊戲。',
-    thumbnail: ASSETS + 'game-thumb-daywar.png',
-    href: '/vers/',
-    comingSoon: false
+    media: '<img src="' + ASSETS + 'game-card-daywar.png" width="390" height="219" alt="DAYWAR ver.S 遊戲畫面">',
+    href: '/vers/'
   },
   {
     // Separate app (its own containers and accounts), served under /gomoku/ by the edge gateway.
     id: 'gomoku',
     name: '五子棋 Gomoku',
     description: '15×15 棋盤的五子棋，可以同機雙人、線上連線，也能單人闖關。',
-    thumbnail: ASSETS + 'game-thumb-gomoku.png',
-    href: '/gomoku',
-    comingSoon: false
-  },
-  {
-    id: 'coming-soon',
-    name: null,
-    description: '尚未公開，敬請期待。',
-    thumbnail: null,
-    href: null,
-    comingSoon: true
+    media: '<div class="sc-art-board" role="img" aria-label="五子棋棋盤示意"><div class="sc-art-board__grid">'
+      + [['b', 50, 50], ['w', 75, 50], ['b', 75, 75], ['w', 50, 25]].map(([c, x, y]) => '<span class="sc-art-stone sc-art-stone--' + c + '" style="left:' + x + '%;top:' + y + '%"></span>').join('')
+      + '</div></div>',
+    href: '/gomoku'
   }
 ];
+const SOON = '更多遊戲製作中';
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const href = f => '/' + f;
@@ -76,72 +69,43 @@ function block(b) {
 }
 function panel(title, inner, id) {
   const idAttr = id ? ' id="' + esc(id) + '"' : '';
-  return '<article class="article"' + idAttr + '>\n<h2>' + esc(title) + '</h2>\n' + inner + '\n</article>';
+  return '<section class="sc-section"' + idAttr + '>\n<h2>' + esc(title) + '</h2>\n' + inner + '\n</section>';
 }
 function subnav(items) {
-  return '<nav class="subnav" aria-label="本頁目錄">' + items.map(s => '<a href="#' + esc(s.id) + '">' + esc(s.h) + '</a>').join('') + '</nav>';
+  return '<nav class="sc-chips" aria-label="本頁目錄">' + items.map(s => '<a href="#' + esc(s.id) + '">' + esc(s.h) + '</a>').join('') + '</nav>';
 }
 function sections(list) {
   const items = list.map((s, i) => ({ ...s, id: s.id || ('sec-' + i) }));
   return subnav(items) + '\n' + items.map(s => panel(s.h, (s.blocks || []).map(block).join('\n'), s.id)).join('\n');
 }
 
-function linkList(items, file) {
-  return items.map(p => {
-    const cur = p.file === file ? ' aria-current="page"' : '';
-    return '<a href="' + href(p.file) + '"' + cur + '>' + esc(p.label) + '</a>';
-  }).join('\n');
-}
 function footerNav(file) {
-  return '<div class="foot-row">' + FOOTER.map(p => {
+  return '<nav class="sc-footer-row" aria-label="頁尾">' + FOOTER.map(p => {
     const cur = p.file === file ? ' aria-current="page"' : '';
     return '<a href="' + href(p.file) + '"' + cur + '>' + esc(p.label) + '</a>';
-  }).join('') + '</div>';
+  }).join('') + '</nav>';
 }
-const DRAWER_JS = `<script>
-(function () {
-  var btn = document.querySelector('.menu-btn');
-  var drawer = document.getElementById('site-drawer');
-  if (!btn || !drawer) return;
-  btn.addEventListener('click', function () {
-    var open = drawer.classList.toggle('open');
-    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    btn.setAttribute('aria-label', open ? '關閉選單' : '開啟選單');
-  });
-})();
-</script>`;
 // Old links such as /#stage pointed at the game home; send them to the game now living under /vers/.
 const STAGE_JS = `<script>if (location.hash === '#stage') location.replace('/vers/#stage');</script>`;
 
+// Header: the wordmark only (login comes with the platform accounts, later). No drawer: nothing to put in it.
 function chrome(file) {
-  return `<a class="skip" href="#content">跳到內容</a>
-<header class="site-header">
-  <div class="header-inner">
-    <a class="brand" href="/"><img class="brand-sprite" src="${ASSETS}logo-sprite.png" width="32" height="32" alt="">${SITE}</a>
-    <nav class="nav-primary" aria-label="主要">
-${linkList(PRIMARY, file)}
-    </nav>
-    <div class="header-actions">
-      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-drawer" aria-label="開啟選單"><span></span><span></span><span></span></button>
-    </div>
+  const cur = file === '' ? ' aria-current="page"' : '';
+  return `<a class="sc-skip" href="#main">跳到主要內容</a>
+<header class="sc-header">
+  <div class="sc-header__inner">
+    <a class="sc-brandmark" href="/"${cur} aria-label="DAYWAR 所有遊戲" title="所有遊戲">${SITE}</a>
   </div>
-</header>
-<div class="nav-drawer" id="site-drawer">
-  <nav aria-label="主要">
-${linkList(PRIMARY, file)}
-  </nav>
-  <nav class="drawer-sub" aria-label="網站資訊">
-${linkList(FOOTER.slice(0, 2), file)}
-  </nav>
-</div>`;
+</header>`;
 }
 
-function page({ file, title, fullTitle, description, lead, body, mainClass = 'reading', head = '' }) {
+function page({ file, title, fullTitle, description, lead, body, head = '' }) {
   return `<!doctype html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
 <title>${esc(fullTitle || title + '｜' + SITE)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(SITE_URL + '/' + file)}">
@@ -152,40 +116,38 @@ ${CSS}
 </style>
 ${head}
 </head>
-<body>
+<body class="sc-doc">
 ${chrome(file)}
-<main class="${mainClass}" id="content">
+<main class="sc-page" id="main" tabindex="-1">
+<section>
 <h1>${esc(title)}</h1>
-${lead ? '<p class="lead">' + esc(lead) + '</p>' : ''}
+${lead ? '<p class="sc-lead">' + esc(lead) + '</p>' : ''}
+</section>
 ${body}
 </main>
-<footer class="site-footer">
-<nav aria-label="網站資訊">
+<footer class="sc-footer">
+<div class="sc-footer__inner">
 ${footerNav(file)}
-</nav>
-<p>© ${SITE}</p>
+<p class="sc-footer-meta">© ${SITE}</p>
+</div>
 </footer>
-${DRAWER_JS}
 </body>
 </html>
 `;
 }
 
 function gamesBody() {
-  const cards = GAMES.map(g => {
-    if (g.comingSoon) {
-      return '<li><article class="game-card game-card--soon"><div class="game-card__thumb"><span class="game-card__soon-mark">即將推出</span></div><h2>即將推出</h2><p>' + esc(g.description) + '</p><button class="btn-cta" type="button" disabled aria-disabled="true">開始玩</button></article></li>';
-    }
-    return '<li><article class="game-card"><div class="game-card__thumb"><img src="' + esc(g.thumbnail) + '" width="224" height="126" alt="' + esc(g.name) + ' 遊戲畫面縮圖"></div><h2>' + esc(g.name) + '</h2><p>' + esc(g.description) + '</p><a class="btn-cta" href="' + esc(g.href) + '">開始玩</a></article></li>';
-  }).join('\n');
-  return '<ul class="games-grid">\n' + cards + '\n</ul>';
+  const cards = GAMES.map(g => '<li>\n<article class="sc-game-card sc-game-card--' + g.id + '">\n<div class="sc-game-card__media">' + g.media + '</div>\n'
+    + '<div class="sc-game-card__body">\n<h2>' + esc(g.name) + '</h2>\n<p>' + esc(g.description) + '</p>\n'
+    + '<a class="sc-btn sc-btn--card" href="' + esc(g.href) + '" aria-label="開始玩 ' + esc(g.name) + '">開始玩</a>\n</div>\n</article>\n</li>').join('\n');
+  return '<section aria-label="遊戲清單">\n<ul class="sc-card-grid sc-platform-grid">\n' + cards + '\n<li class="sc-soon-strip">' + SOON + '</li>\n</ul>\n</section>';
 }
 
-const updated = d => '\n<p class="updated">最後更新：<time datetime="' + esc(d) + '">' + esc(d) + '</time></p>';
+const updated = d => '\n<p class="sc-meta sc-section">最後更新：<time datetime="' + esc(d) + '">' + esc(d) + '</time></p>';
 
 const out = {
   'index.html': page({
-    file: '', title: '遊戲', fullTitle: 'DAYWAR｜網頁小遊戲', mainClass: 'games',
+    file: '', title: '遊戲', fullTitle: 'DAYWAR｜網頁小遊戲',
     description: 'DAYWAR 是個人創作的網頁遊戲站，打開瀏覽器就能玩。目前可玩：塔防遊戲 DAYWAR ver.S。',
     lead: '同一個站裡可以玩的遊戲。新的會列在這裡。',
     body: gamesBody(), head: STAGE_JS
@@ -208,12 +170,27 @@ const out = {
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist + 'assets/platform', { recursive: true });
 for (const [name, text] of Object.entries(out)) writeFileSync(dist + name, text);
-for (const f of ['logo-sprite.png', 'game-thumb-daywar.png', 'game-thumb-gomoku.png']) copyFileSync(fileURLToPath(here('./assets/' + f)), dist + 'assets/platform/' + f);
+for (const f of ['logo-sprite.png', 'game-card-daywar.png', 'game-thumb-daywar.png', 'game-thumb-gomoku.png']) copyFileSync(fileURLToPath(here('./assets/' + f)), dist + 'assets/platform/' + f);
 
 // Build-time assertions: the picker must link every playable game and the legal pages must keep their copy.
 const idx = out['index.html'];
-for (const g of GAMES.filter(g => !g.comingSoon)) if (!idx.includes('href="' + g.href + '"')) throw new Error('index.html missing game link ' + g.href);
-if (!idx.includes('即將推出') || !idx.includes('disabled')) throw new Error('index.html placeholder card missing');
+for (const g of GAMES) if (!idx.includes('href="' + g.href + '"')) throw new Error('index.html missing game link ' + g.href);
+// Unreleased games: one "more games" strip, no placeholder card and no disabled button.
+if ((idx.match(/class="sc-soon-strip">/g) || []).length !== 1 || !idx.includes('<li class="sc-soon-strip">' + SOON + '</li>')) throw new Error('index.html "more games" strip missing');
+if (/即將推出|disabled/.test(idx)) throw new Error('index.html must not show a placeholder card or a disabled button');
+// No login in this phase (platform accounts come later): no login button, panel or field anywhere.
+for (const [f, html] of Object.entries(out)) {
+  if (!/\.html$/.test(f)) continue;
+  const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+  if (/登入|<button/.test(header) || /<input|<form/.test(html)) throw new Error(f + ' must not carry login UI yet');
+}
+// Shared chrome on every page: wordmark -> /, exactly one <h1>, the three legal / contact links in the footer.
+for (const f of ['index.html', 'privacy.html', 'terms.html', 'contact.html']) {
+  const html = out[f];
+  if (!html.includes('class="sc-brandmark" href="/"')) throw new Error(f + ' wordmark must link to /');
+  if ((html.match(/<h1[\s>]/g) || []).length !== 1) throw new Error(f + ' should have exactly one <h1>');
+  for (const p of FOOTER) if (!html.includes('href="/' + p.file + '"')) throw new Error(f + ' footer missing ' + p.file);
+}
 if (!idx.includes("location.replace('/vers/#stage')")) throw new Error('index.html missing the #stage redirect');
 for (const f of ['privacy.html', 'terms.html', 'contact.html']) if (/adsbygoogle|pagead|DayWar/.test(out[f])) throw new Error(f + ' has ad code or an old brand string');
 if (!out['contact.html'].includes('mailto:kksjkdkk9933@gmail.com')) throw new Error('contact.html lost the public email');

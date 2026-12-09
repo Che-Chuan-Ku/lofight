@@ -1,0 +1,57 @@
+/* Platform theme: achromatic dark shell. All colour is delegated to the game cards.
+   Values copied from design-mockups/theme-platform.css. */
+:root {
+  --sc-bg: #121212;
+  --sc-surface-1: #181818;
+  --sc-surface-2: #1f1f1f;
+  --sc-surface-3: #2a2a2a;
+  --sc-line: #2a2a2a;
+  --sc-line-strong: #3d3d3d;
+  --sc-text: #ffffff;
+  --sc-text-2: #b3b3b3;
+  --sc-mark-color: #ffffff;          /* wordmark at full brightness on the platform */
+  --sc-accent: #ffffff;
+  --sc-accent-ink: #000000;
+  --sc-cta: #ffffff;
+  --sc-cta-ink: #000000;
+  --sc-cta-hover: #e3e3e3;
+  --sc-focus: #ffffff;
+  --sc-ghost-line: #6b6b6b;
+  --sc-header-bg: rgba(18, 18, 18, 0.92);
+  --sc-font-display: "Noto Sans TC", system-ui, sans-serif;
+  --sc-heading-weight: 900;
+  --sc-heading-tracking: 0;
+}
+
+/* Card previews: each card announces the colours of the game behind it. */
+.sc-game-card--daywar {
+  --sc-card-bg: #05060a; --sc-card-ink: #f3ead6; --sc-card-ink-2: #aeb2bd; --sc-card-title: #f2c233;
+  --sc-card-line: rgba(242, 194, 51, 0.28);
+  --sc-card-font: "Luckiest Guy", "Noto Sans TC", sans-serif; --sc-card-heading-weight: 400;
+  --sc-card-btn-bg: #d6242c; --sc-card-btn-ink: #ffffff;
+}
+.sc-game-card--gomoku {
+  /* Cream lives only in the 16:9 media area; the body stays platform-neutral. */
+  --sc-card-heading-weight: 700;
+  --sc-card-btn-bg: #ff6b5a; --sc-card-btn-ink: #1d1a14; --sc-card-media-bg: #fffaf0;
+}
+/* "More games" strip: a slim dashed row spanning the grid, no button */
+.sc-soon-strip {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; min-height: 72px; padding: 0 16px;
+  border: 1px dashed var(--sc-line-strong); border-radius: var(--sc-r-card);
+  font-size: 15px; font-weight: 700; color: var(--sc-text-2);
+}
+
+/* Gomoku card art: miniature board in the real board colour on a cream surface, drawn with CSS only. */
+.sc-art-board { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.sc-art-board__grid {
+  position: relative; height: 78%; aspect-ratio: 1; border-radius: 6px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 calc(25% - 1px), rgba(107, 79, 48, .75) calc(25% - 1px) 25%),
+    repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(107, 79, 48, .75) calc(25% - 1px) 25%),
+    linear-gradient(135deg, #e2b277, #d09c5c);
+  box-shadow: 0 6px 16px rgba(80, 55, 20, .25);
+}
+.sc-art-stone { position: absolute; width: 18%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
+.sc-art-stone--b { background: radial-gradient(circle at 35% 30%, #5a5a62, #0d0d10); }
+.sc-art-stone--w { background: radial-gradient(circle at 35% 30%, #fff, #cfc8ba); }
