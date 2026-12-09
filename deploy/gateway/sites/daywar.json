@@ -1,0 +1,11 @@
+{
+  "site": "daywar",
+  "owner": "chechuanku",
+  "hosts": ["daywar.net", "www.daywar.net"],
+  "routes": [
+    // Gomoku: its own containers; pages, API and WebSocket all live under /gomoku/.
+    { "path": "/gomoku/{**rest}", "upstream": "http://gomoku-app:10000", "service": "gomoku" },
+    // Everything else: DAYWAR platform pages, /vers/ and /api/csg/v1/.
+    { "path": "/{**rest}", "upstream": "http://daywar-platform:10000", "service": "daywar-platform" }
+  ]
+}

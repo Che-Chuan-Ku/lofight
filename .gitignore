@@ -8,3 +8,10 @@ playwright-report/
 .env.local
 games/vers/integration-test/evidence/
 games/vers/integration-test/.build/
+deploy/.env
+deploy/backups/
+deploy/gomoku/.env
+deploy/gomoku/backups/
+deploy/gomoku/src/
+deploy/.prod.env
+deploy/*.env

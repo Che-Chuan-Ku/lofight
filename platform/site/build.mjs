@@ -41,6 +41,15 @@ const GAMES = [
     comingSoon: false
   },
   {
+    // Separate app (its own containers and accounts), served under /gomoku/ by the edge gateway.
+    id: 'gomoku',
+    name: '五子棋 Gomoku',
+    description: '15×15 棋盤的五子棋，可以同機雙人、線上連線，也能單人闖關。',
+    thumbnail: ASSETS + 'game-thumb-gomoku.png',
+    href: '/gomoku',
+    comingSoon: false
+  },
+  {
     id: 'coming-soon',
     name: null,
     description: '尚未公開，敬請期待。',
@@ -199,7 +208,7 @@ const out = {
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist + 'assets/platform', { recursive: true });
 for (const [name, text] of Object.entries(out)) writeFileSync(dist + name, text);
-for (const f of ['logo-sprite.png', 'game-thumb-daywar.png']) copyFileSync(fileURLToPath(here('./assets/' + f)), dist + 'assets/platform/' + f);
+for (const f of ['logo-sprite.png', 'game-thumb-daywar.png', 'game-thumb-gomoku.png']) copyFileSync(fileURLToPath(here('./assets/' + f)), dist + 'assets/platform/' + f);
 
 // Build-time assertions: the picker must link every playable game and the legal pages must keep their copy.
 const idx = out['index.html'];

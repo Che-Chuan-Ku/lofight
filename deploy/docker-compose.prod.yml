@@ -1,0 +1,92 @@
+# Production stack for a shared VPS: edge gateway (deploy/gateway, YARP, owns 80/443 and HTTPS for every site on the
+# host) -> platform gateway (nginx + platform pages) -> DAYWAR ver.S (Spring Boot + front end) -> PostgreSQL, plus a
+# daily pg_dump sidecar. This stack publishes no host ports.
+# Run from the repo root on the server:
+#   docker compose --env-file deploy/.env -f deploy/docker-compose.prod.yml up -d --build
+# Secrets live only in deploy/.env (git-ignored; template: deploy/env.example). Required values fail fast when unset.
+name: daywar
+
+services:
+  platform:
+    build:
+      context: ..
+      dockerfile: platform/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "10000"
+      VERS_UPSTREAM: http://vers:8080
+      ADSENSE_PUBLISHER_ID: ${ADSENSE_PUBLISHER_ID:-}
+    depends_on:
+      - vers
+    # The only container the edge gateway can reach: gateway/sites/daywar.json points at http://daywar-platform:10000.
+    networks:
+      default:
+      edge:
+        aliases: [daywar-platform]
+
+  vers:
+    build:
+      context: ..
+      dockerfile: games/vers/backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-lofight}
+      DB_USERNAME: ${POSTGRES_USER:-lofight}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in deploy/.env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      ADSENSE_PUBLISHER_ID: ${ADSENSE_PUBLISHER_ID:-}
+      ECPAY_ENV: ${ECPAY_ENV:-prod}
+      # Must stay false in production: true would accept the public test merchant / SimulatePaid.
+      ECPAY_ALLOW_TEST_MERCHANT: "false"
+      ECPAY_MERCHANT_ID: ${ECPAY_MERCHANT_ID:-}
+      ECPAY_HASH_KEY: ${ECPAY_HASH_KEY:-}
+      ECPAY_HASH_IV: ${ECPAY_HASH_IV:-}
+      ECPAY_DONATE_URL: ${ECPAY_DONATE_URL:-}
+      APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:?set APP_PUBLIC_BASE_URL in deploy/.env}
+      JAVA_OPTS: ${JAVA_OPTS:--Xmx768m}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lofight}
+      POSTGRES_USER: ${POSTGRES_USER:-lofight}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # No published port: the database is reachable only inside the compose network.
+
+  # Daily logical backup into ./backups on the host (git-ignored), kept BACKUP_KEEP_DAYS days. This protects against
+  # a broken migration or a dropped table, NOT against losing the server: copy ./backups off the machine as well.
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-lofight}
+      PGUSER: ${POSTGRES_USER:-lofight}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backups:/backups
+      - ./backup.sh:/usr/local/bin/backup.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+networks:
+  edge:
+    external: true # created once on the host: docker network create edge (shared edge gateway, deploy/gateway)
+
+volumes:
+  db-data:

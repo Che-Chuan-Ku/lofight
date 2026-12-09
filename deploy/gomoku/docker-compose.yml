@@ -1,0 +1,68 @@
+# Gomoku on the shared VPS: one app container (nginx + Next.js + Spring Boot) + its own PostgreSQL, reached only through
+# the edge gateway at https://daywar.net/gomoku/ (gateway/sites/daywar.json). Publishes no host ports.
+# The app source is the separate gomoku repository, uploaded next to this file as ./src.
+#   docker compose --env-file .env up -d --build
+name: gomoku
+
+services:
+  app:
+    build:
+      context: ./src
+      args:
+        BASE_PATH: /gomoku
+    restart: unless-stopped
+    environment:
+      PORT: "10000"
+      # Passed directly (start.sh only builds a URL with sslmode=require when DB_HOST is set, for Render).
+      DB_URL: jdbc:postgresql://db:5432/gomoku
+      DB_USERNAME: gomoku
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      JVM_OPTS: ${JVM_OPTS:--Xmx512m -Xms128m}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      default:
+      edge:
+        aliases: [gomoku-app]
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gomoku
+      POSTGRES_USER: gomoku
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gomoku -d gomoku"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+  # Daily pg_dump into ./backups (same script as DAYWAR). Copy the folder off the machine as well.
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGDATABASE: gomoku
+      PGUSER: gomoku
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backups:/backups
+      - ./backup.sh:/usr/local/bin/backup.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+networks:
+  edge:
+    external: true
+
+volumes:
+  db-data:

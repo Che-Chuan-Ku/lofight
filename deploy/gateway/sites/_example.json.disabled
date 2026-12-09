@@ -1,0 +1,19 @@
+// Copy to <your-site>.json (only *.json files are loaded) and edit. Comments are allowed.
+{
+  "site": "myapp",                       // identity shown in logs, metrics and traces: letters, digits, - and _
+  "owner": "your-name",
+  "hosts": ["example.com", "www.example.com"],
+
+  // Either one upstream for everything...
+  "upstream": "http://myapp-web:3000",
+
+  // ...or several routes (the most specific path wins). Remove "upstream" above when using this.
+  // "routes": [
+  //   { "path": "/api/{**rest}", "upstream": "http://myapp-api:8080", "timeoutSeconds": 120, "service": "myapp-api" },
+  //   { "path": "/{**rest}",     "upstreams": ["http://myapp-web-1:3000", "http://myapp-web-2:3000"] }
+  // ],
+
+  "httpsRedirect": true,                 // http:// -> https://
+  "preserveHost": true,                  // upstream sees the original Host header
+  "tls": true                            // false = do not request a certificate yet (DNS not pointed here)
+}

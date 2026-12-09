@@ -1,0 +1,56 @@
+# Shared edge gateway for this host: the only thing listening on 80/443. Every site (any owner) is one JSON file in
+# ./sites and reaches its app over the external Docker network `edge` (or a host port). See README.md.
+#   docker network create edge        # once
+#   docker compose up -d --build
+name: edge
+
+services:
+  gateway:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "80:8080"
+      - "443:8443"
+      # Admin (health, loaded sites, certificate expiry): this host only.
+      - "127.0.0.1:9100:9100"
+    environment:
+      # Set to an OTLP collector (e.g. http://otel-collector:4317) to export metrics and traces. Empty = not exported.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: edge-gateway
+    volumes:
+      - ./sites:/config/sites:ro
+      - certs:/certs:ro
+      - acme:/acme:ro
+      - state:/state
+    networks: [edge]
+    extra_hosts:
+      # Lets a site file point at an app that listens on the host itself: http://host.docker.internal:PORT
+      - "host.docker.internal:host-gateway"
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  certbot:
+    image: certbot/certbot:latest
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/run.sh"]
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      ACME_STAGING: ${ACME_STAGING:-false}
+    volumes:
+      - ./certbot/run.sh:/run.sh:ro
+      - letsencrypt:/etc/letsencrypt
+      - certs:/certs
+      - acme:/acme
+      - state:/state
+    depends_on: [gateway]
+
+networks:
+  edge:
+    external: true
+
+volumes:
+  certs:
+  acme:
+  state:
+  letsencrypt:

@@ -4,6 +4,14 @@
 // The page shows at most 20 lines (oldest drop first).
 export const CHANGELOG = [
   {
+    version: '19.3.5',
+    date: '2026-12-09',
+    items: [
+      '首頁多了一張五子棋的卡片。想換口味的人，門在那邊，我們不攔。',
+      '伺服器搬家了。行李不多，舊的帳號與成績沒跟上車，請從頭來過。'
+    ]
+  },
+  {
     version: '19.3.4',
     date: '2026-12-05',
     items: [
