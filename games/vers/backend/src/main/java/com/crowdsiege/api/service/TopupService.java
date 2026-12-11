@@ -93,7 +93,8 @@ public class TopupService {
     }
 
     /**
-     * Shop card state; packages are listed only when top-up is open (merchant id configured).
+     * Shop card state; packages are listed only when top-up is open (merchant id configured). player null = signed
+     * out (requiresLogin true).
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public TopupStatusResponse statusFor(Player player) {
@@ -104,7 +105,7 @@ public class TopupService {
                 .toList()
                 : List.of();
         boolean donate = enabled && ecpayProperties.isDonateMode();
-        return new TopupStatusResponse(enabled, player.isGuest(),
+        return new TopupStatusResponse(enabled, player == null || player.isGuest(),
                 donate ? DONATE_MIN_AMOUNT_TWD : topupProperties.minAmountTwd(), topupProperties.getCoinsPerTwd(),
                 donate ? List.of() : packages, donate ? "DONATE" : "AIO", donate ? ecpayProperties.getDonateUrl() : null);
     }

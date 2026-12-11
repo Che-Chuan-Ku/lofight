@@ -1,7 +1,6 @@
 package com.crowdsiege.api.controller;
 
 import com.crowdsiege.api.common.dto.ManageResponse;
-import com.crowdsiege.api.dto.request.AdRewardCreateRequest;
 import com.crowdsiege.api.dto.request.TopupOrderCreateRequest;
 import com.crowdsiege.api.dto.response.AdRewardDetailResponse;
 import com.crowdsiege.api.dto.response.BuffQuantityResponse;
@@ -64,8 +63,9 @@ public class PlayerAssetController {
 
     @PostMapping("/ad-rewards")
     public ResponseEntity<ManageResponse<AdRewardDetailResponse>> claimAdReward(
-            HttpServletRequest httpRequest, @Valid @RequestBody AdRewardCreateRequest request) {
-        AdRewardDetailResponse adReward = adRewardService.claim(CurrentUser.getId(httpRequest), request.deviceId());
+            HttpServletRequest httpRequest) {
+        // SSO phase 2: signed-in players only; the former device id (guest audit trail) is no longer sent or stored.
+        AdRewardDetailResponse adReward = adRewardService.claim(CurrentUser.getId(httpRequest));
         return ResponseEntity.created(URI.create(apiPrefix + "/players/me/ad-rewards/" + adReward.adRewardId()))
                 .body(ManageResponse.created(adReward));
     }

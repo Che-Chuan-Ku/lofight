@@ -5,7 +5,6 @@ import ChoiceBox from './components/ChoiceBox.jsx';
 import RestBox from './components/RestBox.jsx';
 import ConfirmBox from './components/ConfirmBox.jsx';
 import HomePage from './pages/HomePage.jsx';
-import LoginPage from './pages/LoginPage.jsx';
 import LoadoutPage from './pages/LoadoutPage.jsx';
 import ResultPage from './pages/ResultPage.jsx';
 import WalletPage from './pages/WalletPage.jsx';
@@ -13,14 +12,11 @@ import PrivacyPage from './pages/PrivacyPage.jsx';
 import ChangelogPage from './pages/ChangelogPage.jsx';
 import ShopPage from './pages/ShopPage.jsx';
 import LeaderboardPage from './pages/LeaderboardPage.jsx';
-import { getMyProgress, getMyWallet, createRun, settleRun, updateMyNickname } from './lib/api/index.js';
-import { ensureSession, applyLogin, logout, subscribe, getSession } from './lib/session.js';
+import { getMyProgress, getMyWallet, createRun, settleRun } from './lib/api/index.js';
+import { initSession, login, logout, subscribe, getSession } from './lib/session.js';
 import { buildSettlement } from './lib/settlement.js';
 import { pendingSeasonNotice, markSeasonNoticeShown } from './lib/seasonNotice.js';
-import { bannerAllowed, dismissBanner, markBannerShown, markRunSettled, shopBannerDue } from './lib/banner.js';
-import { nextGoal, nicknameError } from './lib/labels.js';
-import { LOGIN_AVAILABLE } from './lib/env.js';
-import { TOPUP } from './lib/labels.js';
+import { nextGoal, TOPUP, LOGIN_PROMPT } from './lib/labels.js';
 import { TOPUP_ID_RE, getPendingTopup } from './lib/topup.js';
 import { TILES_DATA_URI } from './game/tiles.js';
 
@@ -44,7 +40,9 @@ function readTopupReturn() {
 }
 const TOPUP_RETURN = readTopupReturn();
 
-// Screens: home | login | ready (silver loadout) | game | result | wallet | shop | board | privacy | changelog.
+// Screens: home | ready (silver loadout) | game | result | wallet | shop | board | privacy | changelog.
+// Sign-in is the platform's page (/login.html?next=/vers/, lib/session.js login()); signed out the game is playable but
+// no API call that needs a player is made (no run, no settlement, no coins, no board entry).
 export default function App() {
   const appRef = useRef(null), stageRef = useRef(null), canvasRef = useRef(null), startKeyRef = useRef(null);
   const sceneryRef = useRef(true);
@@ -53,16 +51,14 @@ export default function App() {
   const session = useSyncExternalStore(subscribe, getSession);
   const [screen, setScreen] = useState(TOPUP_RETURN ? 'shop' : 'home');
   const [topupId, setTopupId] = useState(TOPUP_RETURN);   // order to confirm on the shop, only for the first visit
-  const [loginFrom, setLoginFrom] = useState('home');
   const [progress, setProgress] = useState(null);
   const [coins, setCoins] = useState(null);
   const [loadError, setLoadError] = useState(false);
-  const [nickNotice, setNickNotice] = useState(null);   // FE-24: nickname write-back failure, shown once on 首頁
   const [starting, setStarting] = useState(null);
   const [run, setRun] = useState(null);              // { runId|null, tier, buff, status, body, result, settlement, seen }
   const [lastBuff, setLastBuff] = useState(null);
   const [seasonNotice, setSeasonNotice] = useState(null);   // D38: [{ key, text }] lines still owed on 首頁
-  const [banner, setBanner] = useState(null);        // { text, on: 'result' | 'shop', kind: 'coins' | 'silver' | 'shop' | 'sponsor' }
+  const [banner, setBanner] = useState(null);        // { text, on: 'shop', kind: 'login' | 'sponsor' }: sign-in prompts
 
   useEffect(() => { document.documentElement.style.setProperty('--tiles', `url("${TILES_DATA_URI}")`); }, []);
   useEffect(() => {
@@ -75,7 +71,8 @@ export default function App() {
   const refreshAccount = useCallback(async () => {
     setLoadError(false);
     try {
-      await ensureSession();
+      const s = await initSession();
+      if (!s.loggedIn) { setProgress(null); setCoins(null); setSeasonNotice(null); return null; }
       const [p, w] = await Promise.all([getMyProgress(), getMyWallet()]);
       setProgress(p); setCoins(w.coins);
       // FE-53: the season notice rides on the wallet call 首頁 already makes (no extra request)
@@ -84,26 +81,36 @@ export default function App() {
     } catch (_) { setLoadError(true); return null; }
   }, []);
   useEffect(() => { refreshAccount(); }, [refreshAccount]);
+  // signed in / out in another tab or page, or the platform nickname changed: reload the player's state
+  const signedIn = session.loggedIn;
+  const firstSession = useRef(true);
+  useEffect(() => {
+    if (!session.ready) return;
+    if (firstSession.current) { firstSession.current = false; return; }
+    refreshAccount();
+  }, [session.ready, signedIn, session.nickname, refreshAccount]);
 
   const go = to => {
     if (screen === 'result' && run) setRun(r => ({ ...r, seen: true }));
     if (to !== 'result' && to !== 'shop') setBanner(null);
     if (to !== 'shop') setTopupId(null);
+    // the wallet belongs to a signed-in player: signed out, its entry leads to the sign-in page
+    if (to === 'wallet' && !getSession().loggedIn) { login(); return; }
     setScreen(to);
   };
-  const openLogin = from => { setLoginFrom(from); go('login'); };
 
   // ---- runs ----
-  const launch = (tier, buff, runId) => {
+  const launch = (tier, buff, runId, signedOut = false) => {
     start({ tier, buff });              // engine first: its phase leaves 'end' in the same render as the screen switch
-    setRun({ runId, tier, buff, status: 'playing' });
+    setRun({ runId, tier, buff, status: 'playing', signedOut });
     setScreen('game');
   };
   const startBronze = async () => {
     if (starting) return;
     setStarting('bronze');
     try {
-      await ensureSession();
+      // signed out: the run is played locally only and never sent (nothing is saved)
+      if (!(await initSession()).loggedIn) { launch('bronze', null, null, true); return; }
       const r = await createRun({ tier: 'BRONZE' });
       launch('bronze', null, r.runId);
     } catch (_) {
@@ -136,18 +143,13 @@ export default function App() {
     try {
       const s = await settleRun({ runId: r.runId, settlement: r.body });
       setCoins(s.walletCoins);
-      const { firstCoins } = markRunSettled(s.coinsAwarded);
       setRun(x => ({ ...x, status: 'ok', settlement: s }));
       getMyProgress().then(setProgress, () => {});
-      const guest = getSession() && getSession().playerKind === 'GUEST';
-      const kind = s.isSilverNewlyUnlocked ? 'silver' : firstCoins ? 'coins' : null;
-      const text = kind === 'silver' ? '登入保存你的 EXTRA 解鎖' : kind === 'coins' ? '登入保存 ' + s.coinsAwarded + ' 金幣' : null;
-      if (LOGIN_AVAILABLE && text && bannerAllowed(guest)) setBanner({ text, on: 'result', kind });
     } catch (e) {
       // D-02 (結算對局 BDY-02/06): only gam003 (check failed) / gam004 (abandoned) make the run 本局成績無效 — the run
       // is over on the backend. Everything else (network, 5xx, other 4xx, schema drift) is a retryable error and
       // the run is not marked settled; a resend is idempotent on the backend.
-      if (e.kind === 'http' && SETTLE_INVALID_CODES.has(e.code)) { markRunSettled(0); setRun(x => ({ ...x, status: 'invalid' })); }
+      if (e.kind === 'http' && SETTLE_INVALID_CODES.has(e.code)) setRun(x => ({ ...x, status: 'invalid' }));
       else setRun(x => ({ ...x, status: 'error' }));
     }
   }, []);
@@ -157,7 +159,8 @@ export default function App() {
     if (ui.phase !== 'end' || screen !== 'game' || !run || run.status !== 'playing') return;
     const sum = summary();
     const body = buildSettlement(sum);
-    const next = { ...run, body, result: sum.result, status: run.runId ? 'submitting' : 'offline' };
+    // signedout: played while signed out, never sent; offline: signed in but the run could not be opened
+    const next = { ...run, body, result: sum.result, status: run.runId ? 'submitting' : run.signedOut ? 'signedout' : 'offline' };
     setRun(next);
     setScreen('result');
     if (run.runId) settle(next);
@@ -168,56 +171,37 @@ export default function App() {
     else go('ready');
   };
 
-  // FE-24: a NEW account starts with the system default nickname, so the guest's nickname is written back;
-  // an EXISTING account keeps its own. A failed write-back never blocks the login: the backend nickname stays.
-  const onLoggedIn = async (detail, { targetKind } = {}) => {
-    const guestNick = session && session.playerKind === 'GUEST' && progress ? progress.nickname : null;
-    applyLogin(detail);
-    setBanner(null);
-    setNickNotice(null);
-    const p = await refreshAccount();
-    if (targetKind === 'NEW' && guestNick && p && p.nickname !== guestNick) {
-      try { setProgress(await updateMyNickname({ nickname: guestNick })); }
-      catch (e) { setNickNotice(nicknameError(e.code)); }
-    }
-    go(loginFrom);
-  };
-
   const playing = screen === 'game' && ui.phase !== 'intro' && ui.phase !== 'end';
   sceneryRef.current = screen !== 'game';
   const bannerFor = on => (banner && banner.on === on ? banner.text : null);
-  // the sponsor banner (kind 'sponsor') is player-requested, so it neither counts as a dismissal nor uses the once-per-load slot
-  const closeBanner = () => { if (!banner || banner.kind !== 'sponsor') dismissBanner(); setBanner(null); };
-  // banner flags are written only once a banner is really on screen (D-03; same rule for the result banners)
-  const bannerShown = () => { if (banner && banner.kind !== 'sponsor') markBannerShown(banner.kind); };
+  const closeBanner = () => setBanner(null);
   const sponsorLogin = () => setBanner({ text: TOPUP.loginFirst, on: 'shop', kind: 'sponsor' });
-  // D-03 (human ruling A): the first 購買 tap as a guest shows the banner instead of buying; returns true when it did
+  // signed out, 購買 shows the sign-in prompt instead of buying; returns true when it did
   const interceptBuy = () => {
-    const guest = getSession() && getSession().playerKind === 'GUEST';
-    if (!LOGIN_AVAILABLE || !shopBannerDue(guest)) return false;
-    setBanner({ text: '尚未登入，帳號資料可能會消失，建議先登入', on: 'shop', kind: 'shop' });
+    if (getSession().loggedIn) return false;
+    setBanner({ text: LOGIN_PROMPT.buy, on: 'shop', kind: 'login' });
     return true;
   };
+  const loginPrompt = text => setBanner({ text, on: 'shop', kind: 'login' });
   const goal = nextGoal(progress);
 
   let page = null;
   if (screen === 'home') {
     page = <HomePage session={session} progress={progress} coins={coins} loadError={loadError} onRetry={refreshAccount}
-      onNickname={setProgress} nickNotice={nickNotice} onNickNoticeShown={() => setNickNotice(null)} onBronze={startBronze} onSilver={() => go('ready')} onGo={go} starting={starting}
-      onLogin={() => openLogin('home')} onLogout={async () => { try { await logout(); } catch (_) { /* offline: next call recovers */ } refreshAccount(); }}
-      loginAvailable={LOGIN_AVAILABLE} seasonNotice={seasonNotice}
+      onNickname={setProgress} onBronze={startBronze} onSilver={() => go('ready')} onGo={go} starting={starting}
+      onLogin={login} onLogout={async () => { await logout(); refreshAccount(); }}
+      seasonNotice={seasonNotice}
       onSeasonNoticeShown={() => { if (seasonNotice) markSeasonNoticeShown(seasonNotice); }} onSeasonNoticeClose={() => setSeasonNotice(null)} />;
-  } else if (screen === 'login') page = <LoginPage onBack={() => go(loginFrom)} onLoggedIn={onLoggedIn} />;
-  else if (screen === 'ready') page = <LoadoutPage preselect={lastBuff} onBack={() => go('home')} onStart={startSilver} />;
+  } else if (screen === 'ready') page = <LoadoutPage preselect={lastBuff} onBack={() => go('home')} onStart={startSilver} />;
   else if (screen === 'result' && run && run.body) {
-    page = <ResultPage run={run} goal={goal} banner={bannerFor('result')} onAgain={again} onHome={() => { refreshAccount(); go('home'); }}
-      onRetry={() => settle(run)} onBannerLogin={() => openLogin('result')} onBannerClose={closeBanner} onBannerShown={bannerShown} />;
+    page = <ResultPage run={run} goal={goal} onAgain={again} onHome={() => { refreshAccount(); go('home'); }}
+      onRetry={() => settle(run)} onLogin={login} />;
   } else if (screen === 'wallet') page = <WalletPage onBack={() => go('home')} onShop={() => go('shop')} onCoins={setCoins} />;
   else if (screen === 'shop') {
-    page = <ShopPage onBack={() => go('home')} coins={coins} onCoins={setCoins} banner={bannerFor('shop')}
-      onBuyIntercept={interceptBuy} onSponsorLogin={sponsorLogin} nickname={progress ? progress.nickname : null} returnTopupId={topupId} topupFromBack={!topupFromUrl} onBannerDone={() => setBanner(null)}
-      onBannerLogin={() => openLogin('shop')} onBannerClose={closeBanner} onBannerShown={bannerShown} />;
-  } else if (screen === 'board') page = <LeaderboardPage onBack={() => go('home')} onPlay={() => go('home')} />;
+    page = <ShopPage onBack={() => go('home')} coins={coins} onCoins={setCoins} banner={bannerFor('shop')} signedIn={signedIn}
+      onBuyIntercept={interceptBuy} onLoginPrompt={loginPrompt} onSponsorLogin={sponsorLogin} nickname={progress ? progress.nickname : null} returnTopupId={topupId} topupFromBack={!topupFromUrl}
+      onBannerLogin={login} onBannerClose={closeBanner} />;
+  } else if (screen === 'board') page = <LeaderboardPage onBack={() => go('home')} onPlay={() => go('home')} signedIn={session.loggedIn} />;
   else if (screen === 'privacy') page = <PrivacyPage onBack={() => go('home')} />;
   else if (screen === 'changelog') page = <ChangelogPage onBack={() => go('home')} />;
 

@@ -1,6 +1,6 @@
-// Players tag handlers (progress, nickname, wallet, ledger, buff inventory).
+// Players tag handlers (progress, wallet, ledger, buff inventory). The nickname belongs to the platform account (handlers/account.js).
 import { route, ok, fail, authenticate, blank } from './util.js';
-import { getDb, persist, addLedger, adRewardStatus, latestSeasonReward, now, BANNED_WORDS, LEDGER_PAGE_SIZE, BUFF_ORDER, SILVER_UNLOCK_BOSS_SEQ, AD_REWARD, TOPUP_PACKAGES, TOPUP_MAX_OPEN_ORDERS, nextId } from '../db.js';
+import { getDb, persist, addLedger, adRewardStatus, latestSeasonReward, now, LEDGER_PAGE_SIZE, BUFF_ORDER, SILVER_UNLOCK_BOSS_SEQ, AD_REWARD, TOPUP_PACKAGES, TOPUP_MAX_OPEN_ORDERS, nextId } from '../db.js';
 
 export const progressOf = p => ({
   playerId: p.playerId, nickname: p.nickname, playerKind: p.playerKind, isSilverUnlocked: p.isSilverUnlocked,
@@ -12,24 +12,6 @@ export const playerHandlers = [
   route('getMyProgress', ({ request }) => {
     const auth = authenticate(request);
     return auth.error || ok(progressOf(auth.player));
-  }),
-
-  route('updateMyNickname', ({ request, body }) => {
-    const auth = authenticate(request);
-    if (auth.error) return auth.error;
-    const raw = body && typeof body.nickname === 'string' ? body.nickname : null;
-    if (blank(raw)) return fail('400001');
-    // like Java String.strip(): U+00A0 and U+FEFF are NOT stripped (they are rejected below)
-    const nick = raw.replace(/^[\t-\r\x1c-\x1f \u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]+|[\t-\r\x1c-\x1f \u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]+$/g, '');
-    // mirrors backend NicknameRules: no control / format / line-paragraph separator / special space characters
-    if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}]|[^\S ]|(?! )\p{Zs}/u.test(nick)) return fail('acc002');
-    if ([...nick].length > 12) return fail('400008');
-    if (BANNED_WORDS.some(w => nick.includes(w))) return fail('acc002');
-    // acc005: another non-voided player (member or guest) already uses it; ASCII letters compare case-insensitively
-    const fold = s => s.normalize('NFKC').replace(/^[\t-\r\x1c-\x1f \u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]+|[\t-\r\x1c-\x1f \u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]+$/g, '').toLowerCase();
-    if (Object.values(getDb().players).some(o => o.playerId !== auth.player.playerId && !o.isVoided && fold(o.nickname) === fold(nick))) return fail('acc005');
-    auth.player.nickname = nick; persist();
-    return ok(progressOf(auth.player));
   }),
 
   route('getMyWallet', ({ request }) => {
@@ -51,19 +33,17 @@ export const playerHandlers = [
     return ok({ items, totalCount: mine.length, page, hasNext: page * LEDGER_PAGE_SIZE < mine.length });
   }),
 
-  // 領取廣告獎勵.feature: deviceId -> open (eco003) -> daily limit (eco001) -> cooldown (eco002); limit wins over cooldown
-  route('claimAdReward', ({ request, body }) => {
+  // 領取廣告獎勵.feature: signed in only -> open (eco003) -> daily limit (eco001) -> cooldown (eco002); limit wins over cooldown
+  route('claimAdReward', ({ request }) => {
     const auth = authenticate(request);
     if (auth.error) return auth.error;
-    const deviceId = body && typeof body.deviceId === 'string' ? body.deviceId : null;
-    if (blank(deviceId) || deviceId.length > 64) return fail('400001');
     const before = adRewardStatus(auth.player.playerId);
     if (!before.isEnabled) return fail('eco003');
     if (before.remainingCount === 0) return fail('eco001');
     if (before.nextClaimableAt) return fail('eco002');
     addLedger(auth.player.playerId, { ledgerSource: 'AD_REWARD', coinDelta: AD_REWARD.coins });
     const db = getDb(), entry = db.ledger[db.ledger.length - 1];
-    (db.adEvents || (db.adEvents = [])).push({ playerId: auth.player.playerId, deviceId, at: now() });
+    (db.adEvents || (db.adEvents = [])).push({ playerId: auth.player.playerId, at: now() });
     persist();
     const after = adRewardStatus(auth.player.playerId);
     return ok({ adRewardId: entry.ledgerEntryId, coinsAwarded: AD_REWARD.coins, walletCoins: auth.player.coins,

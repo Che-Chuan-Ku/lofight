@@ -6,7 +6,7 @@ Feature: 查詢金幣帳本
     Given 系統中有以下玩家：
       | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
       | 小明 | MEMBER     | 小明     |          | true             | false    |
-      | 小華 | GUEST      | 新兵777  | dev-0002 | false            | false    |
+      | 小華 | MEMBER     | 新兵777  |          | false            | false    |
     And 玩家 "小明" 有以下金幣帳本：
       | ledgerSource  | bossSeq | buffItem | coinDelta | coinsAfter | occurredAt           |
       | BOSS_REWARD   | 1       |          | 1         | 1          | 2026-11-01T10:00:00Z |
@@ -101,7 +101,7 @@ Feature: 查詢金幣帳本
     Example: 廣告獎勵入帳以廣告獎勵來源列出
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 小美 | GUEST      | 新兵888  | dev-0005 | false            | false    |
+        | 小美 | MEMBER     | 新兵888  |          | false            | false    |
       And 玩家 "小美" 有以下金幣帳本：
         | ledgerSource | bossSeq | buffItem | coinDelta | coinsAfter | occurredAt           |
         | BOSS_REWARD  | 1       |          | 1         | 1          | 2026-11-02T02:00:00Z |
@@ -147,14 +147,5 @@ Feature: 查詢金幣帳本
         | MERGE_IN      | 500       | 501        |                    |            |            | 2026-11-01T10:30:00Z |
         | BOSS_REWARD   | 1         | 1          |                    |            |            | 2026-11-01T10:00:00Z |
 
-  Rule: 後置（回應）- guest 合併而來的金幣應以一筆合併入帳顯示
-    # 依 guest 合併（D03）；澄清 ASM-05（2026-10-29）採 A：合併保留，帳本以單筆「合併入帳」追溯合併來源
-
-    Example: guest 合併而來的金幣以單筆合併入帳顯示
-      When 查詢金幣帳本：
-        | page |
-        | 1    |
-      Then 操作成功
-      And 回應中 ledgerSource 為 "MERGE_IN" 的項目應為：
-        | coinDelta | occurredAt           |
-        | 500       | 2026-11-01T10:30:00Z |
+  # CHANGE 2026-12-11（SSO P2）：訪客合併流程移除，不會再產生新的 MERGE_IN；帳本仍原樣回傳既有的 MERGE_IN 列（見上），
+  # 「guest 合併而來的金幣以單筆合併入帳顯示」規則移除。

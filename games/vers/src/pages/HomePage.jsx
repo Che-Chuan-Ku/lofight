@@ -2,11 +2,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { CoinChip, useTitleFocus, ConfirmDialog, SeasonNotice } from '../components/ui/Common.jsx';
 import { TierBadge, BuffMark, LinktreeMark } from '../components/ui/Icons.jsx';
-import { updateMyNickname } from '../lib/api/index.js';
-import { lockLine, nicknameError, NETWORK_MSG } from '../lib/labels.js';
+import { getMyProgress } from '../lib/api/index.js';
+import { updateNickname } from '../lib/session.js';
+import { lockLine, nicknameError, NETWORK_MSG, LOGIN_PROMPT } from '../lib/labels.js';
 import { APP_VERSION, LINKTREE_URL } from '../config.js';
 
-function NicknameField({ progress, onSaved, notice, onNoticeShown }) {
+// The nickname is platform-wide (SSO phase 2): saved on the platform account, then the game reads it back.
+// Signed out the field is read-only with a sign-in hint.
+function NicknameField({ progress, signedIn, onSaved }) {
   const [value, setValue] = useState(progress ? progress.nickname : '');
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState(false);
@@ -14,16 +17,16 @@ function NicknameField({ progress, onSaved, notice, onNoticeShown }) {
   const input = useRef(null);
   const original = progress ? progress.nickname : '';
   useEffect(() => { setValue(original); }, [original]);
-  // an error handed over from outside (FE-24 write-back after login) uses the same message slot
-  useEffect(() => { if (notice) { setErr(notice); onNoticeShown(); } }, [notice, onNoticeShown]);
   useEffect(() => { if (!saved) return undefined; const t = setTimeout(() => setSaved(false), 2000); return () => clearTimeout(t); }, [saved]);
 
   const commit = async () => {
     if (!progress || saving || value === original) return;
     setSaving(true); setErr(''); setSaved(false);
     try {
-      onSaved(await updateMyNickname({ nickname: value }));
+      await updateNickname(value);
       setSaved(true);
+      // the game's copy of the nickname follows the new access token
+      getMyProgress().then(onSaved, () => {});
     } catch (e) {
       setErr(nicknameError(e.code)); setValue(original);
       if (input.current) input.current.focus();
@@ -32,23 +35,25 @@ function NicknameField({ progress, onSaved, notice, onNoticeShown }) {
   return (
     <div className="nick">
       <label className="label" htmlFor="nick">暱稱</label>
-      <input id="nick" ref={input} type="text" value={value} placeholder="輸入暱稱" autoComplete="off" enterKeyHint="done"
-        disabled={!progress} style={saving ? { opacity: 0.6 } : undefined}
+      <input id="nick" ref={input} type="text" value={signedIn ? value : ''} placeholder={signedIn ? '輸入暱稱' : LOGIN_PROMPT.nickname} autoComplete="off" enterKeyHint="done"
+        disabled={!signedIn || !progress} readOnly={!signedIn} style={saving ? { opacity: 0.6 } : undefined}
         className={err ? 'err' : undefined} aria-invalid={err ? 'true' : undefined} aria-describedby={err ? 'nick-msg' : undefined}
         onChange={e => { setValue(e.target.value); if (err) setErr(''); }}
         onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
       {err ? <span id="nick-msg" className="msg err" role="alert">{err}</span>
-        : saved ? <span className="msg ok fade" role="status">已更新</span> : null}
+        : saved ? <span className="msg ok fade" role="status">已更新</span>
+          : null}
     </div>
   );
 }
 
-export default function HomePage({ session, progress, coins, loadError, onRetry, onNickname, nickNotice, onNickNoticeShown, onBronze, onSilver, onGo, onLogin, onLogout, loginAvailable, starting, seasonNotice, onSeasonNoticeShown, onSeasonNoticeClose }) {
+export default function HomePage({ session, progress, coins, loadError, onRetry, onNickname, onBronze, onSilver, onGo, onLogin, onLogout, starting, seasonNotice, onSeasonNoticeShown, onSeasonNoticeClose }) {
   const h1 = useTitleFocus();
   const [shake, setShake] = useState(false);
   const [dialog, setDialog] = useState(false);
   const logoutBtn = useRef(null);
-  const member = session && session.playerKind === 'MEMBER';
+  const member = !!(session && session.loggedIn);
+  const signedOut = !!(session && session.ready && !session.loggedIn);
   const unlocked = !!(progress && progress.isSilverUnlocked);
   const best = progress ? progress.bronzeBestBossesKilled : null;
 
@@ -56,7 +61,8 @@ export default function HomePage({ session, progress, coins, loadError, onRetry,
   let bronzeBest = null;
   if (progress && !unlocked) bronzeBest = best >= 9 ? '目前最佳：全破' : best ? '目前最佳：第 ' + best + ' 王' : '目前最佳：尚無成績';
 
-  const tapLocked = () => { setShake(false); requestAnimationFrame(() => setShake(true)); };
+  // signed out, EXTRA needs a sign-in: the locked card leads to the sign-in page
+  const tapLocked = () => { if (signedOut) { onLogin(); return; } setShake(false); requestAnimationFrame(() => setShake(true)); };
   const closeDialog = () => { setDialog(false); requestAnimationFrame(() => logoutBtn.current && logoutBtn.current.focus()); };
 
   return (
@@ -64,7 +70,7 @@ export default function HomePage({ session, progress, coins, loadError, onRetry,
       <div className="topbar">
         {member ? (
           <div className="acct"><span className="who">{progress ? progress.nickname + ' 已登入' : '已登入'}</span><button type="button" className="btn-ghost sm" ref={logoutBtn} onClick={() => setDialog(true)}>登出</button></div>
-        ) : loginAvailable ? (
+        ) : session && session.ready ? (
           <button type="button" className="btn-ghost sm" onClick={onLogin}>登入</button>
         ) : <span className="slot44" aria-hidden="true" />}
         <div className="topright">
@@ -76,7 +82,7 @@ export default function HomePage({ session, progress, coins, loadError, onRetry,
       {seasonNotice && seasonNotice.length > 0 && <SeasonNotice key={seasonNotice.map(l => l.key).join(',')} lines={seasonNotice} onShown={onSeasonNoticeShown} onClose={onSeasonNoticeClose} />}
       <main className="content home-menu">
         <div className="hero"><h1 tabIndex={-1} ref={h1}>DAYWAR ver.S</h1><p>左右移動砲台，守住陣地。</p></div>
-        <NicknameField progress={progress} onSaved={onNickname} notice={nickNotice} onNoticeShown={onNickNoticeShown} />
+        <NicknameField progress={progress} signedIn={member} onSaved={onNickname} />
         {loadError && <p className="msg err center" role="alert">{NETWORK_MSG}<button type="button" className="btn-ghost sm" onClick={onRetry}>重試</button></p>}
         <div className="grid2" style={{ marginTop: 'auto' }}>
           <button type="button" className="tier bronze" onClick={onBronze} aria-busy={starting === 'bronze' ? 'true' : undefined}
@@ -96,7 +102,7 @@ export default function HomePage({ session, progress, coins, loadError, onRetry,
               onClick={tapLocked} onAnimationEnd={e => { if (e.target === e.currentTarget) setShake(false); }}>
               <TierBadge tier="silver" size={28} /><span className="ct">EXTRA</span><span className="lock" aria-hidden="true" />
               <span className="cd cond" id="silver-cond">
-                {progress ? <>{lockLine(progress.silverUnlockBossSeq, best).replace(/（.*$/, '')}<br />{lockLine(progress.silverUnlockBossSeq, best).replace(/^[^（]*/, '')}</> : '　'}
+                {signedOut ? LOGIN_PROMPT.extra : progress ? <>{lockLine(progress.silverUnlockBossSeq, best).replace(/（.*$/, '')}<br />{lockLine(progress.silverUnlockBossSeq, best).replace(/^[^（]*/, '')}</> : '　'}
               </span>
             </button>
           )}
@@ -110,7 +116,7 @@ export default function HomePage({ session, progress, coins, loadError, onRetry,
       </main>
       <p className="morecue"><span className="ver" aria-label={'版本 ' + APP_VERSION}>v{APP_VERSION}</span></p>
       {dialog && (
-        <ConfirmDialog title="登出？" desc="這台裝置會從新的訪客開始。你的帳號進度不會消失，再登入就回來。" action="登出"
+        <ConfirmDialog title="登出？" desc="登出後玩的局不會記錄。你的帳號進度不會消失，再登入就回來。" action="登出"
           onCancel={closeDialog} onConfirm={() => { setDialog(false); onLogout(); }} />
       )}
     </div>

@@ -1,6 +1,7 @@
 package net.daywar.account.service;
 
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
@@ -216,7 +217,7 @@ public class AccountService {
     @Transactional
     public Session updateNickname(UUID accountId, String rawNickname) {
         Account account = activeAccount(accountId);
-        String nickname = validateNickname(rawNickname);
+        String nickname = validateNickname(rawNickname, bannedNicknameWords());
         accounts.updateNickname(account.id(), nickname);
         Account updated = accounts.findById(account.id()).orElseThrow();
         // New access token so the nickname claim follows the change; the refresh cookie is left alone.
@@ -271,15 +272,55 @@ public class AccountService {
         }
     }
 
-    static String validateNickname(String raw) {
+    private List<String> bannedNicknameWords() {
+        AccountProperties.Nickname n = properties.nickname();
+        return n == null || n.bannedWords() == null ? List.of() : n.bannedWords();
+    }
+
+    /**
+     * 1-12 characters after strip (act003); no control / format / look-alike space / private-use character and no
+     * banned word (act015). Rules moved here from DAYWAR ver.S when the nickname became platform-wide (SSO phase 2).
+     * Nicknames are not unique.
+     */
+    static String validateNickname(String raw, List<String> bannedWords) {
         if (raw == null) {
             throw new ApiException(ErrorCode.INVALID_NICKNAME);
         }
         String nickname = raw.strip();
         int length = nickname.codePointCount(0, nickname.length());
-        if (length < 1 || length > NICKNAME_MAX || nickname.codePoints().anyMatch(Character::isISOControl)) {
+        if (length < 1 || length > NICKNAME_MAX) {
             throw new ApiException(ErrorCode.INVALID_NICKNAME);
         }
+        if (hasIllegalCharacter(nickname)) {
+            throw new ApiException(ErrorCode.NICKNAME_NOT_ALLOWED);
+        }
+        String folded = fold(nickname);
+        for (String word : bannedWords) {
+            if (word != null && !word.isBlank() && folded.contains(fold(word))) {
+                throw new ApiException(ErrorCode.NICKNAME_NOT_ALLOWED);
+            }
+        }
         return nickname;
+    }
+
+    /** NFKC + lower case, so full-width or upper-case variants of a banned word still match. */
+    private static String fold(String value) {
+        return Normalizer.normalize(value, Normalizer.Form.NFKC).strip().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Control (Cc), format (Cf, incl. zero-width characters), line / paragraph separators, any space other than a
+     * plain U+0020 (incl. U+00A0, U+3000), private-use and lone surrogate code points.
+     */
+    static boolean hasIllegalCharacter(String value) {
+        return value.codePoints().anyMatch(cp -> {
+            int type = Character.getType(cp);
+            if (type == Character.SPACE_SEPARATOR) {
+                return cp != ' ';
+            }
+            return type == Character.CONTROL || type == Character.FORMAT || type == Character.LINE_SEPARATOR
+                    || type == Character.PARAGRAPH_SEPARATOR
+                    || type == Character.PRIVATE_USE || type == Character.SURROGATE;
+        });
     }
 }

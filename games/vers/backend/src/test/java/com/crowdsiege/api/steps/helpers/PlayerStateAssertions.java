@@ -20,7 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * States Verify helpers shared by player-name and third-party-identity based Then steps.
+ * States Verify helpers shared by player-name based Then steps.
  */
 @Component
 public class PlayerStateAssertions {
@@ -43,9 +43,6 @@ public class PlayerStateAssertions {
     @Autowired
     private ScenarioContextHelper contextHelper;
 
-    @Autowired
-    private PlayerReferenceResolver playerReferenceResolver;
-
     public void assertPlayer(Long playerId, Map<String, String> expectedRow) {
         Player player = playerRepository.findById(playerId).orElse(null);
         assertThat(player).as("找不到玩家 id=%s", playerId).isNotNull();
@@ -56,13 +53,7 @@ public class PlayerStateAssertions {
         actual.put("isSilverUnlocked", player.isSilverUnlocked());
         actual.put("isVoided", player.isVoided());
         actual.put("coins", walletRepository.findCoinsByPlayerId(playerId).orElse(null));
-        Map<String, String> expected = new HashMap<>(expectedRow);
-        String mergedInto = expected.remove("mergedInto");
-        CellValues.assertRowMatches(expected, actual);
-        if (mergedInto != null) {
-            assertThat(player.getMergedIntoPlayerId()).as("mergedInto")
-                    .isEqualTo(playerReferenceResolver.resolve(mergedInto));
-        }
+        CellValues.assertRowMatches(expectedRow, actual);
     }
 
     public void assertBuffInventory(Long playerId, List<Map<String, String>> expectedRows) {

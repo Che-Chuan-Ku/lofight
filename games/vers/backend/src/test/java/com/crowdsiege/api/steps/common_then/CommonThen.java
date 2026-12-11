@@ -55,4 +55,12 @@ public class CommonThen {
         failures.forEach(failure -> assertThat(responseReader.parse(failure).path("code").asText())
                 .as("失敗錯誤代碼").isEqualTo(code));
     }
+
+    @Then("並發請求應全部成功")
+    public void 並發請求應全部成功() {
+        List<ResponseEntity<String>> responses = scenarioContext.getConcurrentResponses();
+        assertThat(responses).as("並發請求").isNotEmpty();
+        responses.forEach(response -> assertThat(response.getStatusCode().is2xxSuccessful())
+                .as("回應 %s %s", response.getStatusCode(), response.getBody()).isTrue());
+    }
 }

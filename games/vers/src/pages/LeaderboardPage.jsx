@@ -24,7 +24,7 @@ function Row({ e, me, i, extra }) {
   );
 }
 
-export default function LeaderboardPage({ onBack, onPlay }) {
+export default function LeaderboardPage({ onBack, onPlay, signedIn = true }) {
   const [tab, setTab] = useState('BRONZE');
   const board = useLoad(() => getLeaderboard({ tier: tab }), [tab]);
   const tabs = useRef(null);
@@ -76,7 +76,7 @@ export default function LeaderboardPage({ onBack, onPlay }) {
       <main className="content scroll" id="lb-panel" role="tabpanel" aria-labelledby={'tab-' + t} aria-busy={board.status === 'loading' ? 'true' : undefined}>
         {top}
       </main>
-      <section className="myrank" aria-labelledby="my-t"><h2 id="my-t">我的名次</h2>{mine}</section>
+      {signedIn && <section className="myrank" aria-labelledby="my-t"><h2 id="my-t">我的名次</h2>{mine}</section>}
     </div>
   );
 }

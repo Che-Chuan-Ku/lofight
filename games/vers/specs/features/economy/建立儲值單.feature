@@ -8,7 +8,7 @@ Feature: 建立儲值單
     Given 現在時間為 "2026-11-17T04:00:00Z"
     And 系統中有以下玩家：
       | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-      | 小明 | GUEST      | 勇者248  | dev-0001 | false            | false    |
+      | 小明 | MEMBER     | 勇者248  |          | false            | false    |
       | 阿明 | MEMBER     | 阿明     |          | true             | false    |
     And 玩家 "阿明" 的金幣餘額為 100
     And 目前以玩家 "阿明" 的有效存取權杖操作
@@ -62,16 +62,8 @@ Feature: 建立儲值單
       Then 操作失敗，錯誤代碼為 "eco004"
       And 儲值單總數應為 0
 
-  Rule: 前置（狀態）- 只有會員可儲值
-
-    @error:eco005
-    Example: guest 建立儲值單時操作失敗且不建單
-      Given 目前以玩家 "小明" 的有效存取權杖操作
-      When 建立儲值單：
-        | packageId |
-        | TWD_50    |
-      Then 操作失敗，錯誤代碼為 "eco005"
-      And 儲值單總數應為 0
+  # CHANGE 2026-12-11（SSO P2）：已無訪客，帶有效平台權杖的玩家即會員；「guest 建單 eco005」場景移除（未登入一律 401003，見上）。
+  # eco005 仍保留於程式，只會發生在遷移保留、未綁平台帳號的舊資料（實際上無法取得權杖）。
 
   Rule: 前置（狀態）- 30 分鐘內未完成（CREATED、AWAITING_PAYMENT）的儲值單不得達 3 筆
     # 以 DB 計數，不新增依賴；已完成或已失敗的單不計

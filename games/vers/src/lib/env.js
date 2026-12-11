@@ -2,8 +2,8 @@
 export const MOCK_API = import.meta.env.DEV && import.meta.env.VITE_API_MOCK === 'true';
 
 // Runtime page settings: the deployed page gets them at container start (backend/docker-entrypoint.sh fills
-// <meta name="google-client-id"> / <meta name="adsense-publisher-id">); while a meta is empty or still the __...__
-// placeholder (vite dev / preview) the value counts as unset.
+// <meta name="adsense-publisher-id">); while a meta is empty or still the __...__ placeholder (vite dev / preview) the
+// value counts as unset. Sign-in is the platform's (SSO phase 2): the game needs no Google client id any more.
 function runtimeMeta(name) {
   if (typeof document === 'undefined') return '';
   const meta = document.querySelector(`meta[name="${name}"]`);
@@ -11,11 +11,6 @@ function runtimeMeta(name) {
   // Regex instead of the literal placeholder: the entrypoint's text replacement must never touch this code.
   return /^__[A-Z_]+__$/.test(value) ? '' : value;
 }
-
-// Google client id: runtime meta first, then the build-time VITE_GOOGLE_CLIENT_ID from .env.local (dev).
-export const GOOGLE_CLIENT_ID = runtimeMeta('google-client-id') || import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
-// Login entries are shown only when a Google sign-in can actually happen.
-export const LOGIN_AVAILABLE = MOCK_API || !!GOOGLE_CLIENT_ID;
 
 // D43: the rewarded-ad card is switched off in src/config.js. Under the dev mock only, sessionStorage 'dev.adRewardCard'='1'
 // brings it back so the ad flow stays testable; MOCK_API is a literal false in production, so this is dead code there.

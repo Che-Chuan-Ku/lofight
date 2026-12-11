@@ -6,7 +6,7 @@ Feature: 查詢錢包餘額
   Background:
     Given 系統中有以下玩家：
       | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-      | 小明 | GUEST      | 勇者248  | dev-0001 | false            | false    |
+      | 小明 | MEMBER     | 勇者248  |          | false            | false    |
     And 玩家 "小明" 的金幣餘額為 199
 
   Rule: 前置（參數）- 存取權杖必須提供

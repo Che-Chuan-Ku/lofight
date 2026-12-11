@@ -6,8 +6,6 @@ import com.crowdsiege.api.config.GameProperties;
 import com.crowdsiege.api.config.TopupProperties;
 import com.crowdsiege.api.steps.economy.aggregate_given.SeasonSettlementGivenSteps;
 import io.cucumber.java.Before;
-import java.util.ArrayList;
-import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -23,7 +21,6 @@ public class DatabaseCleanupHook {
 
     private static String defaultBuildVersion;
     private static String defaultBoardVersion;
-    private static List<String> defaultBannedWords;
     private static String defaultPublisherId;
     private static boolean adRewardDefaultsCaptured;
     private static String defaultMerchantId;
@@ -39,15 +36,6 @@ public class DatabaseCleanupHook {
 
     @Autowired
     private MutableClock clock;
-
-    @Autowired
-    private StubNicknameGenerator nicknameGenerator;
-
-    @Autowired
-    private StubGoogleIdTokenVerifier googleIdTokenVerifier;
-
-    @Autowired
-    private StubAppleIdentityTokenVerifier appleIdentityTokenVerifier;
 
     @Autowired
     private GameProperties gameProperties;
@@ -69,9 +57,6 @@ public class DatabaseCleanupHook {
         jdbcTemplate.execute(SeasonSettlementGivenSteps.FAILURE_TRIGGER_CLEANUP);
         jdbcTemplate.execute(TRUNCATE_ALL);
         clock.reset();
-        nicknameGenerator.reset();
-        googleIdTokenVerifier.reset();
-        appleIdentityTokenVerifier.reset();
         resetGameProperties();
         resetAdRewardProperties();
         resetTopupProperties();
@@ -108,10 +93,8 @@ public class DatabaseCleanupHook {
         if (defaultBoardVersion == null) {
             defaultBuildVersion = gameProperties.getBuildVersion();
             defaultBoardVersion = gameProperties.getBoardVersion();
-            defaultBannedWords = new ArrayList<>(gameProperties.getBannedWords());
         }
         gameProperties.setBuildVersion(defaultBuildVersion);
         gameProperties.setBoardVersion(defaultBoardVersion);
-        gameProperties.setBannedWords(new ArrayList<>(defaultBannedWords));
     }
 }

@@ -104,16 +104,17 @@ public class TopupSteps {
 
     /**
      * Reproduces a stale whole-row write: the player entity is read first, a payment is credited meanwhile (separate
-     * transaction via the callback), then the stale entity is saved by a rename. The total must survive.
+     * transaction via the callback), then the stale entity is saved by another whole-row write (silver unlock). The
+     * total must survive.
      */
-    @When("玩家 {string} 的資料被讀取後綠界付款通知入帳，再以舊資料改暱稱為 {string}：")
-    public void 以舊資料改暱稱(String playerName, String nickname, DataTable dataTable) {
+    @When("玩家 {string} 的資料被讀取後綠界付款通知入帳，再以舊資料解鎖 EXTRA 存檔：")
+    public void 以舊資料解鎖EXTRA存檔(String playerName, DataTable dataTable) {
         Long playerId = contextHelper.getPlayerId(playerName);
         Map<String, String> form = ecpay.returnForm(dataTable.asMaps().get(0));
         transactionTemplate.executeWithoutResult(status -> {
             Player stale = playerRepository.findById(playerId).orElseThrow();
             scenarioContext.setLastResponse(ecpay.postCallback("return", form));
-            stale.rename(nickname, clock.instant());
+            stale.unlockSilver(clock.instant());
             playerRepository.saveAndFlush(stale);
         });
     }

@@ -4,19 +4,21 @@ import { persist, addLedger, adRewardStatus, TOPUP_PACKAGES, DONATE_URL, getDb, 
 
 export const shopHandlers = [
   route('listShopItems', ({ request }) => {
-    const auth = authenticate(request);
+    // optional auth (SSO phase 2): signed out = readable, nothing purchasable, topup.requiresLogin
+    const auth = authenticate(request, { optional: true });
     if (auth.error) return auth.error;
-    const p = auth.player;
+    const p = auth.player || { playerId: null, isSilverUnlocked: false, bronzeBest: 0, signedOut: true };
+    const login = !!p.signedOut;
     return ok({ items: BUFF_ORDER.map(b => ({
       shopItemId: b, buffItem: b, price: SHOP_PRICES[b], isPurchasable: p.isSilverUnlocked,
       silverUnlockBossSeq: p.isSilverUnlocked ? null : SILVER_UNLOCK_BOSS_SEQ,
       bronzeBestBossesKilled: p.isSilverUnlocked ? null : p.bronzeBest
     })), adReward: adRewardStatus(p.playerId),
       topup: getDb().topupEnabled === false
-        ? { isEnabled: false, requiresLogin: p.playerKind === 'GUEST', minAmountTwd: 10, coinsPerTwd: 0, packages: [], mode: 'AIO', donateUrl: null }
+        ? { isEnabled: false, requiresLogin: login, minAmountTwd: 10, coinsPerTwd: 0, packages: [], mode: 'AIO', donateUrl: null }
         : getDb().topupMode === 'DONATE'
-          ? { isEnabled: true, requiresLogin: p.playerKind === 'GUEST', minAmountTwd: 10, coinsPerTwd: 0, packages: [], mode: 'DONATE', donateUrl: getDb().donateUrl || DONATE_URL }
-          : { isEnabled: true, requiresLogin: p.playerKind === 'GUEST', minAmountTwd: 10, coinsPerTwd: 0, packages: TOPUP_PACKAGES, mode: 'AIO', donateUrl: null } });
+          ? { isEnabled: true, requiresLogin: login, minAmountTwd: 10, coinsPerTwd: 0, packages: [], mode: 'DONATE', donateUrl: getDb().donateUrl || DONATE_URL }
+          : { isEnabled: true, requiresLogin: login, minAmountTwd: 10, coinsPerTwd: 0, packages: TOPUP_PACKAGES, mode: 'AIO', donateUrl: null } });
   }),
 
   route('purchaseShopItem', ({ request, params }) => {

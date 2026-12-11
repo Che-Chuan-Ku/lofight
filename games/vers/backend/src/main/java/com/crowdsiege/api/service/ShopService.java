@@ -20,6 +20,7 @@ import com.crowdsiege.api.repository.WalletRepository;
 import com.crowdsiege.api.service.PlayerService.SilverUnlockHint;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -62,16 +63,27 @@ public class ShopService {
 
     @Transactional
     public ShopItemsResponse listItems(Long playerId) {
+        Instant now = clock.instant();
+        if (playerId == null) {
+            // Signed out (SSO phase 2): the list is readable, buying needs a sign-in; no SHOP_VIEW event is recorded.
+            SilverUnlockHint hint = SilverUnlockHint.signedOut(gameProperties.getSilverUnlockBossSeq());
+            return new ShopItemsResponse(items(false, hint), adRewardService.statusOf(null, now),
+                    topupService.statusFor(null));
+        }
         Player player = playerService.getPlayer(playerId);
         SilverUnlockHint hint = playerService.silverUnlockHint(player);
-        Instant now = clock.instant();
         playerEventRepository.save(new PlayerEvent(EventKind.SHOP_VIEW, playerId, player.isSilverUnlocked(), null,
                 null, now));
-        return new ShopItemsResponse(BuffItem.DISPLAY_ORDER.stream()
+        return new ShopItemsResponse(items(player.isSilverUnlocked(), hint), adRewardService.statusOf(playerId, now),
+                topupService.statusFor(player));
+    }
+
+    private List<ShopItemListResponse> items(boolean silverUnlocked, SilverUnlockHint hint) {
+        return BuffItem.DISPLAY_ORDER.stream()
                 .map(buffItem -> new ShopItemListResponse(buffItem.name(), buffItem,
-                        gameProperties.priceOf(buffItem), player.isSilverUnlocked(), hint.silverUnlockBossSeq(),
+                        gameProperties.priceOf(buffItem), silverUnlocked, hint.silverUnlockBossSeq(),
                         hint.bronzeBestBossesKilled()))
-                .toList(), adRewardService.statusOf(playerId, now), topupService.statusFor(player));
+                .toList();
     }
 
     /**

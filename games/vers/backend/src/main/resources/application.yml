@@ -46,14 +46,17 @@ logging:
 api:
   prefix: /api/csg/v1
 
-jwt:
-  secret-key: ${JWT_SECRET_KEY:crowd-siege-dev-secret-key-do-not-use-in-production-0123456789}
-  access-token-ttl: 15m
+# SSO phase 2: players sign in with the platform account service (platform/account); this game only verifies its
+# access tokens (JWT ES256) with the public key and never signs a token itself. The service does not need the account
+# service to be up. ACCOUNT_JWT_PUBLIC_KEY: PEM, PEM with literal \n, or base64 of the PEM; missing = startup fails.
+account-jwt:
+  public-key: ${ACCOUNT_JWT_PUBLIC_KEY:}
+  issuer: ${ACCOUNT_JWT_ISSUER:daywar.net}
+  audience: vers
 
 game:
   # Current season = "major.minor" of this build version (AMB-S6=b); filled from pom.xml by resource filtering.
   build-version: "@project.version@"
-  refresh-token-ttl: 30d
   abandon-timeout: 24h
   ledger-page-size: 20
   leaderboard-size: 15
@@ -61,7 +64,6 @@ game:
   # D42 (2026-11-04): silver unlocks on the first NORMAL clear = first kill of bronze boss 9 (AMB-N2).
   silver-unlock-boss-seq: 9
   response-zone: Asia/Taipei
-  banned-words: []
   shop-prices:
     ATTACK_SPEED: 200
     ATTACK: 200
@@ -93,10 +95,6 @@ season-reward:
   # S9 revised 2026-11-03: season 19.0 is the first paid season (deploying 19.1.0 settles 19.0).
   rank-coins: [1200, 800, 400, 200, 100]
   first-eligible-season: "19.0"
-
-google:
-  client-id: ${GOOGLE_CLIENT_ID:}
-  token-info-url: https://oauth2.googleapis.com/tokeninfo
 
 ecpay:
   # stage | prod. NO default: a missing ECPAY_ENV fails startup. Empty merchant id = top-up closed

@@ -59,7 +59,7 @@ public class AdRewardService {
      * are written in one transaction; claims of one player are serialized by locking the wallet row (INF-A3).
      */
     @Transactional
-    public AdRewardDetailResponse claim(Long playerId, String deviceId) {
+    public AdRewardDetailResponse claim(Long playerId) {
         if (!adRewardProperties.isEnabled()) {
             throw new BusinessException(EconomyErrorCode.AD_REWARD_NOT_ENABLED);
         }
@@ -78,8 +78,8 @@ public class AdRewardService {
         walletRepository.credit(playerId, coins, now, playerId);
         int walletCoins = walletRepository.findCoinsByPlayerId(playerId).orElseThrow();
         CoinLedgerEntry entry = coinLedgerEntryRepository.save(
-                CoinLedgerEntry.adReward(playerId, deviceId, coins, walletCoins, now));
-        playerEventRepository.save(PlayerEvent.adReward(playerId, player.isSilverUnlocked(), deviceId, now));
+                CoinLedgerEntry.adReward(playerId, null, coins, walletCoins, now));
+        playerEventRepository.save(PlayerEvent.adReward(playerId, player.isSilverUnlocked(), null, now));
         AdRewardQuota after = quotaOf(playerId, now);
         log.info("ad_reward_claimed playerId={} coins={} walletCoins={} remainingCount={}", playerId, coins,
                 walletCoins, after.remainingCount());
@@ -94,6 +94,10 @@ public class AdRewardService {
     public AdRewardStatusResponse statusOf(Long playerId, Instant now) {
         if (!adRewardProperties.isEnabled()) {
             return new AdRewardStatusResponse(false, null, null);
+        }
+        if (playerId == null) {
+            // Signed out: the card is shown but claiming needs a sign-in (a full day's quota, no cooldown).
+            return new AdRewardStatusResponse(true, adRewardProperties.getDailyLimit(), null);
         }
         AdRewardQuota quota = quotaOf(playerId, now);
         return new AdRewardStatusResponse(true, quota.remainingCount(),

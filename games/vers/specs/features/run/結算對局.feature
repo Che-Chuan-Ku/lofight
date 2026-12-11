@@ -16,7 +16,7 @@ Feature: 結算對局
     And 後端設定的目前版本前兩碼為 "19.0"
     And 系統中有以下玩家：
       | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-      | 小明 | GUEST      | 勇者248  | dev-0001 | false            | false    |
+      | 小明 | MEMBER     | 勇者248  |          | false            | false    |
     And 玩家 "小明" 的金幣餘額為 10
     And 玩家 "小明" 有以下 run：
       | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
@@ -69,7 +69,7 @@ Feature: 結算對局
     Example: 結算他人的 run 時操作失敗
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 小華 | GUEST      | 新兵777  | dev-0002 | false            | false    |
+        | 小華 | MEMBER     | 新兵777  |          | false            | false    |
       And 玩家 "小華" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
         | r-h1 | BRONZE |              | 19.0         | 2026-11-01T12:00:00Z | OPEN     |
@@ -156,7 +156,7 @@ Feature: 結算對局
       # 清單不含第 6 王，故只有第 7 王出場秒數檢查不成立（相對檢查不適用，推論 INF-X21）
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+        | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
       And 玩家 "阿銀" 的金幣餘額為 0
       And 玩家 "阿銀" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
@@ -203,7 +203,7 @@ Feature: 結算對局
     Example: silver 第 7 王擊破秒早於第 6 王擊破秒時整筆拒絕並標記檢查失敗
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+        | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
       And 玩家 "阿銀" 的金幣餘額為 0
       And 玩家 "阿銀" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
@@ -222,7 +222,7 @@ Feature: 結算對局
     Example: silver 第 7 王與第 6 王同一秒擊破時接受
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+        | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
       And 玩家 "阿銀" 的金幣餘額為 0
       And 玩家 "阿銀" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
@@ -257,7 +257,7 @@ Feature: 結算對局
     Example: silver 勝局秒數小於 84 時整筆拒絕
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+        | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
       And 玩家 "阿銀" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
         | r-s1 | SILVER | LASER        | 19.0         | 2026-11-01T12:00:00Z | OPEN     |
@@ -273,7 +273,7 @@ Feature: 結算對局
     Example: silver 勝局秒數恰為 84 且 1–7 王皆不早於進場秒時接受
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+        | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
       And 玩家 "阿銀" 的金幣餘額為 0
       And 玩家 "阿銀" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
@@ -335,7 +335,7 @@ Feature: 結算對局
     Example: silver 擊破王序號 8 超出 1–7 時整筆拒絕並標記檢查失敗
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+        | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
       And 玩家 "阿銀" 的金幣餘額為 0
       And 玩家 "阿銀" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
@@ -390,7 +390,7 @@ Feature: 結算對局
     Example: silver 勝局只擊破 6 王時整筆拒絕並標記檢查失敗
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+        | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
       And 玩家 "阿銀" 的金幣餘額為 0
       And 玩家 "阿銀" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
@@ -428,7 +428,7 @@ Feature: 結算對局
     Example: silver 局依 silver 金幣表逐王入帳
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+        | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
       And 玩家 "阿銀" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
         | r-s1 | SILVER | LASER        | 19.0         | 2026-11-01T12:00:00Z | OPEN     |
@@ -446,7 +446,7 @@ Feature: 結算對局
     Example: silver 勝局第 6、7 王依 silver 金幣表入帳 128、192
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+        | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
       And 玩家 "阿銀" 的金幣餘額為 0
       And 玩家 "阿銀" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
@@ -508,7 +508,7 @@ Feature: 結算對局
       # CHANGE 2026-11-03（D39，人裁決 H2；推論 INF-X15）：第 7 王抵達砲台＝BOSS_REACHED、deathBossSeq 7；送已擊破的 1–6 王與存活秒數
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+        | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
       And 玩家 "阿銀" 的金幣餘額為 0
       And 玩家 "阿銀" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
@@ -656,7 +656,7 @@ Feature: 結算對局
     Example: 已解鎖 silver 的玩家再次通關時不回傳新解鎖
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+        | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
       And 玩家 "阿銀" 有以下 run：
         | run  | tier   | equippedBuff | boardVersion | startedAt            | runState |
         | r-b2 | BRONZE |              | 19.0         | 2026-11-01T12:00:00Z | OPEN     |

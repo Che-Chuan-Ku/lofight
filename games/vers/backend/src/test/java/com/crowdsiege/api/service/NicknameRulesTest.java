@@ -2,7 +2,6 @@ package com.crowdsiege.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.crowdsiege.api.service.gateway.RandomNicknameGenerator;
 import org.junit.jupiter.api.Test;
 
 class NicknameRulesTest {
@@ -25,17 +24,16 @@ class NicknameRulesTest {
     }
 
     @Test
-    void defaultNameShapeIsTheGeneratorShape() {
-        RandomNicknameGenerator generator = new RandomNicknameGenerator();
-        for (int i = 0; i < 500; i++) {
-            assertThat(RandomNicknameGenerator.isDefaultName(generator.next())).isTrue();
+    void systemDefaultNameIsThePlatformShape() {
+        // Platform default nickname: "勇者" + String.format("%03d", 0..999) (platform/account AccountService).
+        for (int n = 0; n < 1000; n++) {
+            assertThat(NicknameRules.isSystemDefaultName("勇者" + String.format("%03d", n))).isTrue();
         }
-        assertThat(RandomNicknameGenerator.isDefaultName("勇者99")).isFalse();
-        assertThat(RandomNicknameGenerator.isDefaultName("勇者1000")).isFalse();
-        assertThat(RandomNicknameGenerator.isDefaultName("勇者099")).isFalse();
-        assertThat(RandomNicknameGenerator.isDefaultName("勇者abc")).isFalse();
-        assertThat(RandomNicknameGenerator.isDefaultName("老兵512")).isFalse();
-        assertThat(RandomNicknameGenerator.isDefaultName(null)).isFalse();
-        assertThat(RandomNicknameGenerator.isDefaultName(NicknameRules.normalize("勇者５００"))).isTrue();
+        assertThat(NicknameRules.isSystemDefaultName("勇者99")).isFalse();
+        assertThat(NicknameRules.isSystemDefaultName("勇者1000")).isFalse();
+        assertThat(NicknameRules.isSystemDefaultName("勇者abc")).isFalse();
+        assertThat(NicknameRules.isSystemDefaultName("老兵512")).isFalse();
+        assertThat(NicknameRules.isSystemDefaultName(null)).isFalse();
+        assertThat(NicknameRules.isSystemDefaultName(NicknameRules.normalize("勇者５００"))).isTrue();
     }
 }

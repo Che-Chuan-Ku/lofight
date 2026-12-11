@@ -7,6 +7,8 @@ Feature: 發放賽季獎勵
   # 推論 INF-S15：賽季集合＝排行榜成績中出現過的版本前兩碼；待結算賽季兩榜都寫發放記錄（無人受獎時 recipientCount=0）
   # S9 改裁決 2026-11-03：19.0 起發（最早發放賽季 19.1 → 19.0）；部署 19.1.0 啟動時即結算 19.0 賽季兩榜前 5 名；18.x 與更早不發
   # 金額改裁決 2026-11-03（使用者，Hub 直接套用、不走需求模組）：前 6 名 3200／1600／800／400／200／100 → 前 5 名 1200／800／400／200／100
+  # CHANGE 2026-12-11（SSO P2）：已無訪客，玩家一律是平台帳號；原「guest 佔名次跳過不遞補」改以「已作廢玩家」（遷移保留的舊資料）佔位表達，
+  # 規則不變：不符資格者佔的名次跳過、不遞補。「之後綁定 Google 重啟不補發」場景隨 Google 綁定流程移除。
 
   Background:
     Given 現在時間為 "2026-12-01T00:00:00Z"
@@ -14,7 +16,7 @@ Feature: 發放賽季獎勵
       | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
       | 甲   | MEMBER     | 甲       |          | true             | false    |
       | 乙   | MEMBER     | 乙       |          | true             | false    |
-      | 丙   | GUEST      | 勇者248  | dev-c    | true             | false    |
+      | 丙   | MEMBER     | 勇者248  |          | true             | true     |
       | 丁   | MEMBER     | 丁       |          | false            | false    |
       | 戊   | MEMBER     | 戊       |          | false            | false    |
       | 己   | MEMBER     | 己       |          | false            | false    |
@@ -34,7 +36,7 @@ Feature: 發放賽季獎勵
       | 辛   | 19.1         | BRONZE | r-h1  | false     | 60          | 2026-11-10T10:00:00Z |
       | 甲   | 19.1         | SILVER | r-a2  | true      | 90          | 2026-11-10T11:00:00Z |
       | 乙   | 19.1         | SILVER | r-b2  | false     | 60          | 2026-11-10T11:00:00Z |
-    # 19.1 NORMAL 榜名次：甲 1、丙 2（guest）、乙 3、丁 4、戊 5、己 6、庚 7、辛 8；EXTRA 榜：甲 1、乙 2
+    # 19.1 NORMAL 榜名次：甲 1、丙 2（已作廢）、乙 3、丁 4、戊 5、己 6、庚 7、辛 8；EXTRA 榜：甲 1、乙 2
     # 18.7 成績早於最早發放賽季 19.0，任何啟動都不結算（S9 改裁決 2026-11-03）
 
   Rule: 前置（狀態）- 只結算早於目前賽季的賽季，目前賽季取自建置版號前兩碼
@@ -147,12 +149,12 @@ Feature: 發放賽季獎勵
       And 玩家 "庚" 的金幣帳本筆數應為 0
       And 玩家 "辛" 的金幣帳本筆數應為 0
 
-  Rule: 後置（狀態）- 只發給已綁定第三方身分的玩家，guest 佔的名次跳過不遞補
+  Rule: 後置（狀態）- 只發給有效（未作廢）的玩家，已作廢玩家佔的名次跳過不遞補
     # 推論 INF-S2：以發放當下身分判定（MEMBER、未作廢；本輪實質為 Google，Apple 延後 BDY-01=B）
     # 澄清 AMB-S4＝a（2026-11-03）：guest 佔名次時該名次獎勵跳過，不由後面的登入玩家遞補（仍只看前 5 名，2026-11-03 使用者改裁決，原前 6 名）
     # 澄清 AMB-S8＝a（2026-11-03）：賽季結算後才綁定的玩家不補發
 
-    Example: guest 佔第 2 名時跳過不遞補
+    Example: 已作廢玩家佔第 2 名時跳過不遞補
       When 後端以建置版號 "19.2.0" 啟動
       Then 玩家 "丙" 的金幣帳本筆數應為 0
       And 玩家 "己" 的金幣帳本筆數應為 0
@@ -160,28 +162,6 @@ Feature: 發放賽季獎勵
         | boardVersion | tier   | recipientCount | totalCoins |
         | 19.1         | BRONZE | 4              | 1900       |
         | 19.1         | SILVER | 2              | 2000       |
-
-    Example: 發放當下是 guest 而跳過的名次，之後綁定 Google 且重啟也不補發
-      # 審核 minor 補正（人裁決 A）：與「已有發放記錄的賽季重新啟動時不重複入帳」區分前提——此處發放當下該名次玩家是 guest（跳過），非先有發放記錄
-      Given 系統中有以下玩家：
-        | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 癸   | GUEST      | 癸       | dev-j    | false            | false    |
-      And 系統中有以下排行榜成績：
-        | 玩家 | boardVersion | tier   | run   | isVictory | gameSeconds | settledAt            |
-        | 癸   | 19.1         | BRONZE | r-k1  | true      | 103         | 2026-11-10T09:00:00Z |
-      # 19.1 NORMAL 榜名次：甲 1、癸 2（guest，跳過）、丙 3（guest，跳過）、乙 4、丁 5、戊 6（第 6 名不發）
-      When 後端以建置版號 "19.2.0" 啟動
-      Then 玩家 "癸" 的金幣帳本筆數應為 0
-      And 賽季獎勵發放記錄應包含：
-        | boardVersion | tier   | recipientCount | totalCoins |
-        | 19.1         | BRONZE | 3              | 1500       |
-      When 玩家 "癸" 綁定 Google 帳號
-      And 後端以建置版號 "19.2.1" 重新啟動
-      Then 玩家 "癸" 的金幣帳本筆數應為 0
-      And 玩家 "癸" 的金幣餘額應為 0
-      And 賽季獎勵發放記錄應包含：
-        | boardVersion | tier   | recipientCount | totalCoins |
-        | 19.1         | BRONZE | 3              | 1500       |
 
   Rule: 後置（狀態）- 每筆發放應增加玩家金幣餘額並記入帳本，帳本來源為賽季獎勵並記錄賽季、榜別與名次
     # 推論 INF-S8／INF-S16：帳本列帶賽季、榜別、名次供錢包頁顯示；發放順序 BRONZE 先於 SILVER、榜內名次由小到大；帳本列 created_by＝受獎玩家（INF-S7）

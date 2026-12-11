@@ -24,14 +24,12 @@ public class GameProperties implements InitializingBean {
      */
     private String buildVersion;
     private String boardVersion;
-    private Duration refreshTokenTtl;
     private Duration abandonTimeout;
     private int ledgerPageSize;
     private int leaderboardSize;
     private int leaderboardNeighborSpan;
     private int silverUnlockBossSeq;
     private ZoneId responseZone;
-    private List<String> bannedWords = new ArrayList<>();
     private Map<BuffItem, Integer> shopPrices = new EnumMap<>(BuffItem.class);
     private Map<Tier, TierRule> tiers = new EnumMap<>(Tier.class);
 
@@ -75,14 +73,6 @@ public class GameProperties implements InitializingBean {
      */
     public void setBoardVersion(String boardVersion) {
         this.boardVersion = boardVersion;
-    }
-
-    public Duration getRefreshTokenTtl() {
-        return refreshTokenTtl;
-    }
-
-    public void setRefreshTokenTtl(Duration refreshTokenTtl) {
-        this.refreshTokenTtl = refreshTokenTtl;
     }
 
     public Duration getAbandonTimeout() {
@@ -131,14 +121,6 @@ public class GameProperties implements InitializingBean {
 
     public void setResponseZone(ZoneId responseZone) {
         this.responseZone = responseZone;
-    }
-
-    public List<String> getBannedWords() {
-        return bannedWords;
-    }
-
-    public void setBannedWords(List<String> bannedWords) {
-        this.bannedWords = bannedWords;
     }
 
     public Map<BuffItem, Integer> getShopPrices() {

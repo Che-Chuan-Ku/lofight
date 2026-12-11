@@ -17,7 +17,8 @@ public record AccountProperties(
         List<String> allowedOrigins,
         Google google,
         Limits limits,
-        ClientIp clientIp) {
+        ClientIp clientIp,
+        Nickname nickname) {
 
     public record Jwt(String privateKey, String privateKeyFile, boolean allowDevKey) {
     }
@@ -37,5 +38,9 @@ public record AccountProperties(
     }
 
     public record ClientIp(int trustedHops) {
+    }
+
+    /** Words a nickname may not contain (compared after NFKC + lower case). Empty list = none. */
+    public record Nickname(List<String> bannedWords) {
     }
 }

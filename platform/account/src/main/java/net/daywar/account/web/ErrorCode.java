@@ -22,6 +22,7 @@ public enum ErrorCode {
     FORBIDDEN_ORIGIN("act012", HttpStatus.FORBIDDEN, "請求來源不被允許"),
     ACCOUNT_CONFLICT("act013", HttpStatus.CONFLICT, "這個帳號目前無法用這個方式登入"),
     NOT_FOUND("act014", HttpStatus.NOT_FOUND, "找不到資源"),
+    NICKNAME_NOT_ALLOWED("act015", HttpStatus.BAD_REQUEST, "暱稱含有不允許的字詞或字元"),
     INTERNAL("act099", HttpStatus.INTERNAL_SERVER_ERROR, "系統忙碌中，請稍後再試");
 
     private final String code;

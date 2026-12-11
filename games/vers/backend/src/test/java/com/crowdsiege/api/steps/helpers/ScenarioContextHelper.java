@@ -1,6 +1,7 @@
 package com.crowdsiege.api.steps.helpers;
 
 import com.crowdsiege.api.cucumber.ScenarioContext;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +13,7 @@ public class ScenarioContextHelper {
 
     private static final String PLAYER_KEY = "player:";
     private static final String RUN_KEY = "run:";
+    private static final String ACCOUNT_KEY = "account:";
     private static final long UNKNOWN_RUN_ID = 999_999_999L;
 
     @Autowired
@@ -34,6 +36,19 @@ public class ScenarioContextHelper {
      */
     public String playerLabelOf(Long playerId) {
         return scenarioContext.labelOf(PLAYER_KEY, playerId);
+    }
+
+    /** Platform account UUID behind a player name or an account label (SSO phase 2). */
+    public void putAccountId(String label, UUID accountId) {
+        scenarioContext.putId(ACCOUNT_KEY + label, accountId);
+    }
+
+    public UUID getAccountId(String label) {
+        UUID accountId = scenarioContext.getId(ACCOUNT_KEY + label);
+        if (accountId == null) {
+            throw new IllegalStateException("找不到平台帳號 '" + label + "'");
+        }
+        return accountId;
     }
 
     public void putRunId(String runLabel, Long runId) {

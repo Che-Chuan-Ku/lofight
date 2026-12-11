@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 // Site chrome shared with the platform (single source at the repo root, also copied into the Docker build).
 const SHARED_CHROME = fileURLToPath(new URL('../../shared/site-chrome/', import.meta.url));
+// Platform account client (SSO phase 2), bundled into the game page from the same single source.
+const SHARED_ACCOUNT = fileURLToPath(new URL('../../shared/account-client/', import.meta.url));
 
 // Single-file build so dist/index.html can be published as-is (same artifact URL as before).
 export default defineConfig(({ command, mode }) => {
@@ -22,7 +24,7 @@ export default defineConfig(({ command, mode }) => {
     // public/ only holds the MSW service worker, which production never needs
     publicDir: command === 'serve' ? 'public' : false,
     // fs.allow: the dev server may serve the shared chrome from outside the project root
-    server: { proxy: env.VITE_API_MOCK === 'true' ? undefined : proxy, fs: { allow: [searchForWorkspaceRoot(process.cwd()), SHARED_CHROME] } },
+    server: { proxy: env.VITE_API_MOCK === 'true' ? undefined : proxy, fs: { allow: [searchForWorkspaceRoot(process.cwd()), SHARED_CHROME, SHARED_ACCOUNT] } },
     preview: { proxy },
     build: { target: 'es2020', assetsInlineLimit: 1e9, cssCodeSplit: false }
   };

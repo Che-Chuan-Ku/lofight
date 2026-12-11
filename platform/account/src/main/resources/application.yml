@@ -80,3 +80,7 @@ account:
     # Number of trusted proxies that append to (or set) X-Forwarded-For in front of this service. 1 = take the
     # right-most entry (edge gateway sets the header; local platform nginx appends the connecting address).
     trusted-hops: ${ACCOUNT_TRUSTED_PROXY_HOPS:1}
+  nickname:
+    # Shared by every game (SSO phase 2: the nickname is platform-wide). Substring match after NFKC + lower case;
+    # comma-separated in ACCOUNT_NICKNAME_BANNED_WORDS. Empty = no word list (characters are still checked).
+    banned-words: ${ACCOUNT_NICKNAME_BANNED_WORDS:}

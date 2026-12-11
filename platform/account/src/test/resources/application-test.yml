@@ -17,3 +17,5 @@ account:
   allowed-origins: https://daywar.net,http://localhost:8088
   google:
     client-id: test-client-id.apps.googleusercontent.com
+  nickname:
+    banned-words: 禁字,badword

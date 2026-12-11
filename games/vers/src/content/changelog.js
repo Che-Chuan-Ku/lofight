@@ -4,6 +4,15 @@
 // The page shows at most 20 lines (oldest drop first).
 export const CHANGELOG = [
   {
+    version: '19.3.7',
+    date: '2026-12-11',
+    items: [
+      '登入搬到平台了。一個帳號進所有遊戲，暱稱也只有一個。',
+      '沒登入照樣能打，只是打完什麼都不留。想留下名字，先報上名來。',
+      '舊的訪客進度已經清空。沒有道別，因為我們也不知道你是誰。'
+    ]
+  },
+  {
     version: '19.3.6',
     date: '2026-12-11',
     items: [

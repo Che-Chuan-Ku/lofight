@@ -11,7 +11,7 @@ Feature: 開局
     And 後端設定的目前版本前兩碼為 "19.0"
     And 系統中有以下玩家：
       | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-      | 小明 | GUEST      | 勇者248  | dev-0001 | true             | false    |
+      | 小明 | MEMBER     | 勇者248  |          | true             | false    |
     And 玩家 "小明" 的 buff 庫存為：
       | buffItem | quantity |
       | LASER    | 1        |
@@ -47,7 +47,7 @@ Feature: 開局
     Example: 未解鎖 silver 的玩家開 silver 局時操作失敗
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 小華 | GUEST      | 新兵777  | dev-0002 | false            | false    |
+        | 小華 | MEMBER     | 新兵777  |          | false            | false    |
       And 目前以玩家 "小華" 的有效存取權杖操作
       When 開局：
         | tier   | buffItems |

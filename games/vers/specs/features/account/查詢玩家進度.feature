@@ -1,11 +1,12 @@
 @query
 Feature: 查詢玩家進度
-  玩家選階層前讀取自己的 silver 解鎖狀態與暱稱；解鎖狀態記在帳號（guest 記裝置），重登仍有效（D14）。
+  玩家選階層前讀取自己的 silver 解鎖狀態與暱稱；解鎖狀態記在帳號，重登仍有效（D14）。
+  CHANGE 2026-12-11（SSO P2）：已無訪客，玩家一律是平台帳號對應的玩家（playerKind 恆為 MEMBER）；暱稱為平台暱稱的快照。
 
   Background:
     Given 系統中有以下玩家：
       | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-      | 小明 | GUEST      | 勇者248  | dev-0001 | false            | false    |
+      | 小明 | MEMBER     | 勇者248  |          | false            | false    |
       | 阿明 | MEMBER     | 阿明     |          | true             | false    |
     And 玩家 "小明" 有以下 run：
       | run  | tier   | equippedBuff | boardVersion | startedAt            | runState | bossesKilled |
@@ -21,7 +22,7 @@ Feature: 查詢玩家進度
       When 查詢玩家進度
       Then 操作失敗，錯誤代碼為 "401003"
 
-  Rule: 後置（回應）- 應回傳玩家暱稱與身分類型（guest 或已登入）
+  Rule: 後置（回應）- 應回傳玩家暱稱與身分類型
 
     Scenario Outline: 回傳玩家暱稱與身分類型
       Given 目前以玩家 "<玩家>" 的有效存取權杖操作
@@ -33,7 +34,7 @@ Feature: 查詢玩家進度
 
       Examples:
         | 玩家 | nickname | playerKind |
-        | 小明 | 勇者248  | GUEST      |
+        | 小明 | 勇者248  | MEMBER     |
         | 阿明 | 阿明     | MEMBER     |
 
   Rule: 後置（回應）- 應回傳 silver 是否已解鎖

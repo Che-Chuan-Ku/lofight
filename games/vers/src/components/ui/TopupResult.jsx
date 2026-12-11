@@ -2,7 +2,7 @@
 // Every 2 s, at most 15 times (30 s); PAID / FAILED / EXPIRED / 404 stop it, AWAITING_PAYMENT stops it and keeps the pending id.
 import { useEffect, useRef, useState } from 'react';
 import { getTopupOrder } from '../../lib/api/index.js';
-import { ensureSession } from '../../lib/session.js';
+import { initSession } from '../../lib/session.js';
 import { TOPUP, NETWORK_MSG } from '../../lib/labels.js';
 import { clearPendingTopup } from '../../lib/topup.js';
 
@@ -28,7 +28,7 @@ export default function TopupResult({ orderId, onCoins, fromBack = false }) {
     const poll = async () => {
       tries += 1;
       try {
-        await ensureSession();
+        await initSession();
         const r = await getTopupOrder({ topupOrderId: orderId });
         if (!live) return;
         if (r.status === 'PAID') { coinsRef.current(r.walletCoins); clearPendingTopup(); setRes({ kind: 'paid', packageId: r.packageId }); return; }

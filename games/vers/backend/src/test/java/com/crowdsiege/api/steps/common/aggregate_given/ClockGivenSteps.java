@@ -26,8 +26,11 @@ public class ClockGivenSteps {
     public void 現在時間為(String isoTime) {
         clock.setInstant(CellValues.instant(isoTime));
         Long validTokenPlayerId = scenarioContext.getMemo(AccessTokenGivenSteps.VALID_TOKEN_PLAYER_ID);
+        JwtHelper.TokenSubject validTokenSubject = scenarioContext.getMemo(AccessTokenGivenSteps.VALID_TOKEN_SUBJECT);
         if (validTokenPlayerId != null) {
             scenarioContext.setAccessToken(jwtHelper.generateToken(validTokenPlayerId));
+        } else if (validTokenSubject != null) {
+            scenarioContext.setAccessToken(jwtHelper.generateToken(validTokenSubject));
         }
     }
 }

@@ -11,10 +11,6 @@ export const PlayerDetailResponseSchema = z.object({
   bronzeBestBossesKilled: z.number().int().nullable().optional()
 });
 
-export const PlayerUpdateRequestSchema = z.object({
-  nickname: z.string().max(12)
-});
-
 // D38 season reward: one item per board (BRONZE before SILVER).
 export const SeasonRewardItemSchema = z.object({
   tier: TierSchema,
@@ -63,10 +59,7 @@ export const BuffInventoryItemsDataSchema = z.object({
   items: z.array(BuffInventoryListResponseSchema)
 });
 
-// claimAdReward (POST /players/me/ad-rewards): request = the local device id, response = AdRewardDetailResponse (201)
-export const AdRewardCreateRequestSchema = z.object({
-  deviceId: z.string().min(1).max(64)
-});
+// claimAdReward (POST /players/me/ad-rewards): no request body (SSO phase 2), response = AdRewardDetailResponse (201)
 
 export const AdRewardDetailResponseSchema = z.object({
   adRewardId: z.string(),

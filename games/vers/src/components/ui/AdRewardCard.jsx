@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PrimaryButton } from './Common.jsx';
 import { AdScreen } from './Icons.jsx';
 import { claimAdReward } from '../../lib/api/index.js';
-import { getDeviceId } from '../../lib/session.js';
 import { adsConfigured, requestRewardAd } from '../../lib/ads.js';
 import { NETWORK_MSG } from '../../lib/labels.js';
 
@@ -19,9 +18,10 @@ const setAdPlaying = on => { if (typeof document !== 'undefined') document.docum
 
 /**
  * status: listShopItems.adReward ({ isEnabled, remainingCount, nextClaimableAt }).
- * onCoins(walletCoins) updates the coin chip after a claim.
+ * onCoins(walletCoins) updates the coin chip after a claim. Signed out (SSO phase 2) a tap calls onLoginRequired
+ * (the sign-in prompt) instead of showing the ad: rewards need a signed-in player.
  */
-export default function AdRewardCard({ status, onCoins }) {
+export default function AdRewardCard({ status, onCoins, signedIn = true, onLoginRequired }) {
   const [st, setSt] = useState(status);
   const [hidden, setHidden] = useState(false);         // eco003 hides the card for this visit
   const [phase, setPhase] = useState('idle');          // idle | playing | claiming
@@ -34,7 +34,7 @@ export default function AdRewardCard({ status, onCoins }) {
   const claim = useCallback(async () => {
     setPhase('claiming'); setMsg(null);
     try {
-      const r = await claimAdReward({ deviceId: getDeviceId() });
+      const r = await claimAdReward();
       if (!live.current) return;
       onCoins(r.walletCoins);
       setSt({ isEnabled: true, remainingCount: r.remainingCount, nextClaimableAt: r.nextClaimableAt });
@@ -105,6 +105,7 @@ export default function AdRewardCard({ status, onCoins }) {
   }[state];
   const busy = state === 'playing' || state === 'claiming', off = state !== 'ready';
   const watch = () => {
+    if (!signedIn) { if (onLoginRequired) onLoginRequired(); return; }
     if (state !== 'ready' || !showFn.current) return;   // disabled states: nothing is called, nothing is counted
     const fn = showFn.current; showFn.current = null;
     setMsg(null); setPhase('playing');

@@ -9,7 +9,7 @@ Feature: 查詢事件統計
   Background:
     Given 系統中有以下玩家：
       | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-      | 甲   | GUEST      | 勇者248  | dev-a    | true             | false    |
+      | 甲   | MEMBER     | 勇者248  |          | true             | false    |
       | 乙   | MEMBER     | 乙       |          | true             | false    |
     And 系統中有以下事件：
       | eventKind     | 玩家 | isSilverUnlocked | buffItem     | paidCoins | occurredAt           |

@@ -4,14 +4,14 @@ import { rankBoard, BOARD_VERSION } from '../db.js';
 
 export const leaderboardHandlers = [
   route('getLeaderboard', ({ request, url }) => {
-    const auth = authenticate(request);
+    const auth = authenticate(request, { optional: true });   // readable signed out (SSO phase 2)
     if (auth.error) return auth.error;
     const tier = url.searchParams.get('tier');
     if (blank(tier)) return fail('400001');
     if (tier !== 'BRONZE' && tier !== 'SILVER') return fail('400012');
     const boardVersion = url.searchParams.get('boardVersion') || BOARD_VERSION;
     const all = rankBoard(boardVersion, tier);
-    const i = all.findIndex(e => e.playerId === auth.player.playerId);
+    const i = auth.player ? all.findIndex(e => e.playerId === auth.player.playerId) : -1;
     return ok({
       boardVersion, tier, entries: all.slice(0, 15),
       myRank: i >= 0 ? all[i] : null,

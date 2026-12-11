@@ -8,8 +8,8 @@ export const GOOGLE_ADS_POLICY_URL = 'https://policies.google.com/technologies/a
 
 export const PRIVACY = {
   title: '隱私權政策',
-  description: 'DayWar 隱私權政策：Google 廣告與 Cookie、如何關閉個人化廣告、使用 Google 登入時保存的資料與用途、未登入時的裝置識別碼。',
-  updated: '2026-11-04',
+  description: 'DAYWAR 隱私權政策：Google 廣告與 Cookie、如何關閉個人化廣告、註冊與登入 DAYWAR 帳號時保存的資料與用途、未登入時不保存資料。',
+  updated: '2026-12-11',
   sections: [
     {
       h: '適用範圍',
@@ -29,27 +29,15 @@ export const PRIVACY = {
       ]
     },
     {
-      h: '使用 Google 登入時',
+      h: '註冊與登入 DAYWAR 帳號時',
       blocks: [
-        '我們會保存：',
-        { ul: ['帳號識別', '暱稱', '遊戲進度'] },
-        '用途：',
-        { ul: [
-          '辨識你的帳號。',
-          '在不同裝置保存進度與金幣。',
-          '在排行榜顯示你的暱稱與成績。'
-        ] },
-        '排行榜只顯示你在遊戲中設定的暱稱，不顯示你的 Google 名稱或電子郵件。'
+        ['帳號相關資料的保存與用途，見 ', { text: 'DAYWAR 隱私權政策', href: '/privacy.html' }, '。']
       ]
     },
     {
       h: '未登入時',
       blocks: [
-        { ul: [
-          '遊戲會在這台裝置產生一組識別碼，用來保存你的進度。',
-          '清除瀏覽器資料或換裝置後，這些進度將無法找回。',
-          '觀看廣告領取金幣時，我們也會記錄這組識別碼，只用於稽核。'
-        ] }
+        '未登入時，遊戲不會在你的裝置上保存進度，也不會產生識別碼。'
       ]
     },
     {

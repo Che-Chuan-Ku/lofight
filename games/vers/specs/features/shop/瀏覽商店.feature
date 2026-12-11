@@ -1,22 +1,42 @@
 @query
 Feature: 瀏覽商店
   銀牌商店販售單局消耗型 buff（攻速 +20%、ATK+1、砲台、雷射）；bronze 玩家可看不可用（D09）。
+  CHANGE 2026-12-11（SSO P2）：未登入也可瀏覽商店（可看不可買）：品項一律不可購買、附解鎖條件且最佳擊破王數為 0；贊助標示需先登入；
+  廣告卡片顯示開放狀態與整日次數；不記瀏覽事件。帶了權杖但權杖無效仍被拒。
 
   Background:
     Given 現在時間為 "2026-11-01T12:00:00Z"
     And 廣告發布商 ID 已設定
     And 系統中有以下玩家：
       | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-      | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
-      | 小明 | GUEST      | 勇者248  | dev-0001 | false            | false    |
+      | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
+      | 小明 | MEMBER     | 勇者248  |          | false            | false    |
 
-  Rule: 前置（參數）- 存取權杖必須提供
+  Rule: 前置（參數）- 存取權杖可不提供（未登入可讀），但提供時必須有效
 
-    @error:401003
-    Example: 未攜帶存取權杖時操作失敗且不記事件
+    Example: 未登入時可瀏覽，品項皆不可購買且不記事件
       Given 目前未攜帶存取權杖
       When 瀏覽商店
-      Then 操作失敗，錯誤代碼為 "401003"
+      Then 操作成功
+      And 回應中的 "items" 應為：
+        | buffItem     | price | isPurchasable | silverUnlockBossSeq | bronzeBestBossesKilled |
+        | ATTACK_SPEED | 200   | false         | 9                   | 0                      |
+        | ATTACK       | 200   | false         | 9                   | 0                      |
+        | CANNON       | 400   | false         | 9                   | 0                      |
+        | LASER        | 600   | false         | 9                   | 0                      |
+      And 回應中的 "adReward" 物件應為：
+        | isEnabled | remainingCount | nextClaimableAt |
+        | true      | 5              |                 |
+      And 回應中的 "topup" 物件應為：
+        | isEnabled | requiresLogin |
+        | true      | true          |
+      And 事件數應為 0
+
+    @error:401001
+    Example: 帶了無效的權杖時操作失敗且不記事件
+      Given 目前以玩家 "小明" 不合格的平台權杖操作："payload 被竄改"
+      When 瀏覽商店
+      Then 操作失敗，錯誤代碼為 "401001"
       And 事件數應為 0
 
   Rule: 後置（回應）- 應回傳全部 buff 品項及其價格
@@ -108,7 +128,7 @@ Feature: 瀏覽商店
 
   Rule: 後置（回應）- 應回傳贊助支持（贊助）方案與是否需先登入
     # CHANGE 2026-11-17（D43、D44，documents/ecpaydemands/spec.md §6.3.1）：listShopItems 多回 topup；方案由伺服器設定檔決定（NT$10／50／120／200，贊助不給金幣：coinsPerTwd 0、各方案 coins 0，最低 NT$10；CHANGE 2026-11-20 綠界審查）
-    # isEnabled＝已設定綠界特店編號；未開放時 packages 為空；requiresLogin＝呼叫者是 guest（DEC-1：只有會員可儲值）
+    # isEnabled＝已設定綠界特店編號；未開放時 packages 為空；requiresLogin＝呼叫者未登入（CHANGE 2026-12-11（SSO P2）：已無 guest，登入即會員；DEC-1）
 
     Example: 會員看到四個預設方案且不需登入
       Given 系統中有以下玩家：
@@ -121,8 +141,8 @@ Feature: 瀏覽商店
         | isEnabled | requiresLogin | minAmountTwd | coinsPerTwd | packages                                                                                                                                                                                                                                                       |
         | true      | false         | 10           | 0           | [{"packageId":"TWD_10","amountTwd":10,"coins":0},{"packageId":"TWD_50","amountTwd":50,"coins":0},{"packageId":"TWD_120","amountTwd":120,"coins":0},{"packageId":"TWD_200","amountTwd":200,"coins":0}] |
 
-    Example: guest 標示需先登入
-      Given 目前以玩家 "小明" 的有效存取權杖操作
+    Example: 未登入時標示需先登入
+      Given 目前未攜帶存取權杖
       When 瀏覽商店
       Then 操作成功
       And 回應中的 "topup" 物件應為：

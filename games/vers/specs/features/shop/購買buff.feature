@@ -6,7 +6,7 @@ Feature: 購買buff
     Given 現在時間為 "2026-11-01T12:00:00Z"
     And 系統中有以下玩家：
       | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-      | 阿銀 | GUEST      | 老兵512  | dev-0003 | true             | false    |
+      | 阿銀 | MEMBER     | 老兵512  |          | true             | false    |
     And 玩家 "阿銀" 的金幣餘額為 500
     And 玩家 "阿銀" 的 buff 庫存為：
       | buffItem | quantity |
@@ -31,7 +31,7 @@ Feature: 購買buff
     Example: 未解鎖 silver 的玩家購買時操作失敗且不記事件
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 小明 | GUEST      | 勇者248  | dev-0001 | false            | false    |
+        | 小明 | MEMBER     | 勇者248  |          | false            | false    |
       And 玩家 "小明" 的金幣餘額為 500
       And 目前以玩家 "小明" 的有效存取權杖操作
       When 購買 buff：

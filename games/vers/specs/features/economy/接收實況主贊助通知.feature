@@ -15,8 +15,8 @@ Feature: 接收實況主贊助通知
       | 阿明 | MEMBER     | 阿明     |          | true             | false    |
       | 小華 | MEMBER     | 小華     |          | false            | false    |
       | 愛麗 | MEMBER     | Alice    |          | false            | false    |
-      | 路人 | GUEST      | 勇者248  | dev-0001 | false            | false    |
-      | 遊客 | GUEST      | 遊客甲   | dev-0002 | false            | false    |
+      | 路人 | MEMBER     | 勇者248  |          | false            | false    |
+      | 遊客 | MEMBER     | 遊客甲   |          | false            | false    |
     And 玩家 "阿明" 的金幣餘額為 100
     And 系統中有以下排行榜成績：
       | 玩家 | boardVersion | tier   | run  | isVictory | gameSeconds | settledAt            |
@@ -27,6 +27,9 @@ Feature: 接收實況主贊助通知
   # 贊助者名稱為系統預設暱稱格式（勇者＋3 碼）一律 DEFAULT_NAME 不入帳；比對一律 NFKC → strip → 小寫（全形與半形視為相同）；
   # 去重只認綠界 TradeNo（MerchantTradeNo 可被收款連結重用）；入帳的儲值單號用自有前綴 DN＋TradeNo，不沿用綠界 MerchantTradeNo；
   # 驗章通過但無法使用的通知記為 INVALID；入帳失敗（例如會員沒有錢包）記為 ERROR，仍回 1|OK 以停止綠界重送。
+  # CHANGE 2026-12-11（SSO P2）：玩家一律是平台帳號（已無訪客），塔防暱稱是平台暱稱的快照，且暱稱不再唯一（站主裁決，不加回唯一檢核）。
+  # 因此同名玩家變常見，同名一律 AMBIGUOUS 不入帳；GUEST_ONLY 只可能出現在遷移保留的舊資料，新玩家不會產生，相關場景移除。
+  # 平台註冊預設名為「勇者」＋3 碼（000–999），比對時 000–099 也視為系統預設名（DEFAULT_NAME）。
 
   Rule: 前置（驗證）- 外層特店、解密、CheckMacValue 必須正確，否則不寫任何資料
 
@@ -221,13 +224,13 @@ Feature: 接收實況主贊助通知
         | BRONZE |              |
       Then 排行榜 "entries" 中玩家 "阿明" 的 sponsorTier 應為 2
 
-    Example: 入帳後改暱稱，贊助累計與名框等級不變
+    Example: 入帳後在平台改暱稱，贊助累計與名框等級不變
+      # CHANGE 2026-12-11（SSO P2）：改暱稱改在平台帳號進行，塔防於下一次帶權杖的請求更新暱稱快照
       When 綠界送出實況主贊助通知：
         | 贊助者名稱 | 金額 |
         | 阿明       | 200  |
-      And 修改暱稱：
-        | nickname |
-        | 新名字   |
+      And 目前以玩家 "阿明" 的平台權杖操作，權杖暱稱為 "新名字"
+      And 查詢玩家進度
       Then 操作成功
       And 玩家 "阿明" 的累計贊助額應為 200
       When 查詢排行榜：
@@ -270,16 +273,6 @@ Feature: 接收實況主贊助通知
       And 玩家 "阿明" 的累計贊助額應為 0
       And 玩家 "分身" 的累計贊助額應為 0
 
-    Example: 只有訪客同名時記為 GUEST_ONLY，不入帳
-      When 綠界送出實況主贊助通知：
-        | 贊助者名稱 |
-        | 遊客甲     |
-      Then 綠界收到的回應應為 "1|OK"
-      And 贊助紀錄 "DN0001" 的配對狀態應為 "GUEST_ONLY"
-      And 贊助紀錄 "DN0001" 不應綁定任何玩家或儲值單
-      And 玩家 "遊客" 的金幣餘額應為 0
-      And 玩家 "遊客" 的累計贊助額應為 0
-
     Example: 贊助者名稱是系統預設暱稱格式時記為 DEFAULT_NAME，不入帳
       When 綠界送出實況主贊助通知：
         | 贊助者名稱 |
@@ -299,19 +292,17 @@ Feature: 接收實況主贊助通知
       And 玩家 "同格" 的金幣餘額應為 0
       And 玩家 "同格" 的累計贊助額應為 0
 
-    Example: 會員與訪客同名時無法確定是誰，記為 AMBIGUOUS，兩人都不入帳
+    Example: 平台預設名 000–099 也視為系統預設名，不入帳
+      # CHANGE 2026-12-11（SSO P2）：平台註冊預設名為「勇者」＋000–999
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 同名 | MEMBER     | 阿華     |          | false            | false    |
-        | 影子 | GUEST      | 阿華     | dev-0003 | false            | false    |
+        | 新兵 | MEMBER     | 勇者042  |          | false            | false    |
       When 綠界送出實況主贊助通知：
         | 贊助者名稱 |
-        | 阿華       |
+        | 勇者042    |
       Then 綠界收到的回應應為 "1|OK"
-      And 贊助紀錄 "DN0001" 的配對狀態應為 "AMBIGUOUS"
-      And 玩家 "同名" 的金幣餘額應為 0
-      And 玩家 "影子" 的金幣餘額應為 0
-      And 玩家 "同名" 的累計贊助額應為 0
+      And 贊助紀錄 "DN0001" 的配對狀態應為 "DEFAULT_NAME"
+      And 玩家 "新兵" 的累計贊助額應為 0
 
     Example: 全形贊助者名稱配對到半形暱稱（NFKC）
       When 綠界送出實況主贊助通知：

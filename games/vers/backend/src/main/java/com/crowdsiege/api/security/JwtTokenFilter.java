@@ -4,7 +4,8 @@ import com.crowdsiege.api.common.dto.ManageResponse;
 import com.crowdsiege.api.common.exception.BusinessException;
 import com.crowdsiege.api.common.exception.CommonErrorCode;
 import com.crowdsiege.api.common.exception.ErrorCode;
-import com.crowdsiege.api.repository.PlayerRepository;
+import com.crowdsiege.api.security.PlatformTokenVerifier.PlatformAccount;
+import com.crowdsiege.api.service.PlayerAccountService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -20,8 +21,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Access token check (@cross 驗證存取權杖) for /api/** only: public paths skip it, login paths accept an optional
- * guest token, every other API path requires a valid token. Non-API paths (the bundled front-end page) are not checked.
+ * Access token check (@cross 驗證存取權杖) for /api/** only. The token is a platform account access token
+ * (PlatformTokenVerifier); a valid one is mapped to this game's player (created on first use, nickname snapshot
+ * refreshed). Public paths skip the check, optional-auth paths (leaderboard and shop listing, readable signed out)
+ * accept a missing token but still reject an invalid one, every other API path requires a valid token. Non-API paths
+ * (the bundled front-end page) are not checked.
  */
 @Component
 public class JwtTokenFilter extends OncePerRequestFilter {
@@ -30,31 +34,29 @@ public class JwtTokenFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String API_ROOT = "/api/";
 
-    private final AccessTokenService accessTokenService;
-    private final PlayerRepository playerRepository;
+    private final PlatformTokenVerifier tokenVerifier;
+    private final PlayerAccountService playerAccountService;
     private final ObjectMapper objectMapper;
     private final String apiPrefix;
     private final Set<String> publicPaths;
-    private final Set<String> optionalAuthPaths;
+    private final Set<String> optionalAuthGetPaths;
 
-    public JwtTokenFilter(AccessTokenService accessTokenService, PlayerRepository playerRepository,
+    public JwtTokenFilter(PlatformTokenVerifier tokenVerifier, PlayerAccountService playerAccountService,
                           ObjectMapper objectMapper, @Value("${api.prefix}") String apiPrefix) {
-        this.accessTokenService = accessTokenService;
-        this.playerRepository = playerRepository;
+        this.tokenVerifier = tokenVerifier;
+        this.playerAccountService = playerAccountService;
         this.objectMapper = objectMapper;
         this.apiPrefix = apiPrefix;
         this.publicPaths = Set.of(
-                apiPrefix + "/sessions/actions/issue-guest",
-                apiPrefix + "/sessions/actions/refresh",
                 // ECPay callbacks are authenticated by CheckMacValue, not by a player token.
                 apiPrefix + "/payments/ecpay/return",
                 apiPrefix + "/payments/ecpay/payment-info",
                 apiPrefix + "/payments/ecpay/order-result",
                 // ECPay streamer-donation notification: authenticated by decryption + CheckMacValue.
                 apiPrefix + "/ecpay/donate-notify");
-        this.optionalAuthPaths = Set.of(
-                apiPrefix + "/sessions/actions/login-google",
-                apiPrefix + "/sessions/actions/login-apple");
+        this.optionalAuthGetPaths = Set.of(
+                apiPrefix + "/leaderboards",
+                apiPrefix + "/shop-items");
     }
 
     @Override
@@ -68,7 +70,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        boolean optional = optionalAuthPaths.contains(request.getRequestURI());
+        boolean optional = "GET".equals(request.getMethod()) && optionalAuthGetPaths.contains(request.getRequestURI());
         if (header == null || header.isBlank()) {
             if (optional) {
                 chain.doFilter(request, response);
@@ -90,13 +92,8 @@ public class JwtTokenFilter extends OncePerRequestFilter {
         if (!header.startsWith(BEARER_PREFIX)) {
             throw new BusinessException(CommonErrorCode.TOKEN_INVALID);
         }
-        Long playerId = accessTokenService.verify(header.substring(BEARER_PREFIX.length()).trim());
-        boolean active = playerRepository.findById(playerId).filter(player -> !player.isVoided()).isPresent();
-        if (!active) {
-            // Voided (merged) guests and unknown players are rejected (D03).
-            throw new BusinessException(CommonErrorCode.TOKEN_INVALID);
-        }
-        return playerId;
+        PlatformAccount account = tokenVerifier.verify(header.substring(BEARER_PREFIX.length()).trim());
+        return playerAccountService.resolve(account.accountId(), account.nickname());
     }
 
     private void writeError(HttpServletResponse response, ErrorCode errorCode) throws IOException {

@@ -432,6 +432,27 @@ class AccountApiTest {
     }
 
     @Test
+    void nicknameRejectsBannedWordsAndHiddenCharacters() {
+        Resp reg = registerOk(freshEmail());
+        String token = reg.accessToken();
+        // Banned words (application-test.yml: 禁字, badword), also inside a longer name and in full-width / upper case.
+        assertThat(api.patchNickname(token, "禁字").code()).isEqualTo("act015");
+        assertThat(api.patchNickname(token, "我是禁字王").code()).isEqualTo("act015");
+        assertThat(api.patchNickname(token, "ＢＡＤword").code()).isEqualTo("act015");
+        assertThat(api.patchNickname(token, "ＢＡＤword").status()).isEqualTo(400);
+        // Zero-width, non-breaking and ideographic spaces inside the name.
+        assertThat(api.patchNickname(token, "a\u200Bb").code()).isEqualTo("act015");
+        assertThat(api.patchNickname(token, "a\u00A0b").code()).isEqualTo("act015");
+        assertThat(api.patchNickname(token, "a\u3000b").code()).isEqualTo("act015");
+        assertThat(api.patchNickname(token, "a\tb").code()).isEqualTo("act015");
+        // Nothing changed; a plain space and a name shared with another account are fine (no uniqueness).
+        assertThat(api.me(token).body().path("data").path("nickname").asText()).matches("^勇者\\d{3}$");
+        assertThat(api.patchNickname(token, "a b").status()).isEqualTo(200);
+        Resp other = registerOk(freshEmail());
+        assertThat(api.patchNickname(other.accessToken(), "a b").status()).isEqualTo(200);
+    }
+
+    @Test
     void healthAndUnknownPaths() {
         Resp health = api.send("GET", "/health", null);
         assertThat(health.status()).isEqualTo(200);

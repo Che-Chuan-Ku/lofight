@@ -25,6 +25,6 @@ public class LeaderboardController {
             HttpServletRequest httpRequest,
             @RequestParam(name = "tier", required = false) String tier,
             @RequestParam(name = "boardVersion", required = false) String boardVersion) {
-        return ManageResponse.ok(leaderboardService.getLeaderboard(CurrentUser.getId(httpRequest), tier, boardVersion));
+        return ManageResponse.ok(leaderboardService.getLeaderboard(CurrentUser.getIdOrNull(httpRequest), tier, boardVersion));
     }
 }

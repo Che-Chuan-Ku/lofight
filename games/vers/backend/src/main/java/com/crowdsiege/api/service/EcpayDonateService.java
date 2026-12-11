@@ -8,7 +8,6 @@ import com.crowdsiege.api.model.PlayerKind;
 import com.crowdsiege.api.repository.DonationRepository;
 import com.crowdsiege.api.repository.NicknameRow;
 import com.crowdsiege.api.repository.PaymentOrderRepository;
-import com.crowdsiege.api.service.gateway.RandomNicknameGenerator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -221,7 +220,7 @@ public class EcpayDonateService {
             return;
         }
         String name = n.patronName() == null ? "" : NicknameRules.normalize(n.patronName());
-        if (RandomNicknameGenerator.isDefaultName(name)) {
+        if (NicknameRules.isSystemDefaultName(name)) {
             // A system default name ("勇者" + 3 digits) is shared by many players and identifies nobody.
             save(n, Donation.DEFAULT_NAME, null, null, now);
             log.warn("ecpay_donate_not_credited tradeNo={} amount={} matchStatus={}", n.tradeNo(), n.amount(),

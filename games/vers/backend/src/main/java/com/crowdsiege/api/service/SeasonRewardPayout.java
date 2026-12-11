@@ -114,10 +114,12 @@ public class SeasonRewardPayout {
     }
 
     /**
-     * INF-S2: identity at payout time; a guest bound later is not paid afterwards (AMB-S8=a).
+     * INF-S2: identity at payout time (AMB-S8=a). SSO phase 2: only players bound to a platform account are paid; a
+     * legacy row kept by V7 (payment records, no account) cannot sign in and is skipped without promoting the next rank.
      */
     private static boolean isEligible(Player player) {
-        return player != null && player.getPlayerKind() == PlayerKind.MEMBER && !player.isVoided();
+        return player != null && player.getAccountId() != null && player.getPlayerKind() == PlayerKind.MEMBER
+                && !player.isVoided();
     }
 
     private record Award(Player player, int rank, int coins) {

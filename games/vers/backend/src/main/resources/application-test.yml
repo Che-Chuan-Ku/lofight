@@ -14,9 +14,16 @@ spring:
     baseline-on-migrate: true
     clean-disabled: false
 
-jwt:
-  secret-key: crowd-siege-test-secret-key-do-not-use-in-production-0123456789
-  access-token-ttl: 15m
+# Test-only key pair (src/test/resources/keys/test-only-es256*.pem): tests sign platform-style tokens with the
+# private half. Never used outside the test suite.
+account-jwt:
+  public-key: |
+    -----BEGIN PUBLIC KEY-----
+    MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQ4s9yaUmaliGZP8ByDp9I8evofaw
+    lL6ji1uHy1L27o+SJ4cvGBJi9uo9sc20EBScAN7Le+wuQHEl+m3NdOxOmg==
+    -----END PUBLIC KEY-----
+  issuer: daywar.net
+  audience: vers
 
 logging:
   level:

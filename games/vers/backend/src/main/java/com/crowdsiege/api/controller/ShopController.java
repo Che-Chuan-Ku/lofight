@@ -24,7 +24,7 @@ public class ShopController {
 
     @GetMapping
     public ManageResponse<ShopItemsResponse> listShopItems(HttpServletRequest httpRequest) {
-        return ManageResponse.ok(shopService.listItems(CurrentUser.getId(httpRequest)));
+        return ManageResponse.ok(shopService.listItems(CurrentUser.getIdOrNull(httpRequest)));
     }
 
     @PostMapping("/{shopItemId}/actions/purchase")

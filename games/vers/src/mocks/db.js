@@ -1,5 +1,6 @@
 // In-memory mock backend state for MSW (dev only). Seed values come from specs/features/** Background tables
-// (nicknames 勇者248 / 丙 / 丁 / 戊 / 阿明, Google tokens g-ok-1 / g-ok-2 / g-bad, ledger rows, leaderboard rows).
+// (nicknames 勇者248 / 丙 / 丁 / 戊 / 阿明, ledger rows, leaderboard rows). SSO phase 2: every player is a platform
+// account's player; db.account is the mock platform session (signed in as player 2001 by default).
 // State is mirrored to localStorage so a page reload keeps the mock world.
 import { readJson, writeJson } from '../lib/storage.js';
 
@@ -15,9 +16,7 @@ export const TIER_RULES = {
 };
 export const SILVER_UNLOCK_BOSS_SEQ = 9;   // D42: EXTRA unlocks once NORMAL is cleared (boss 9 down)
 export const LEDGER_PAGE_SIZE = 20;
-export const BANNED_WORDS = ['管理員', 'GM'];             // backend keeps the real list in config; prototype simulates these two
-export const DEFAULT_GUEST_NICKNAME = '勇者248';           // 建立guest身分.feature: 系統預設暱稱產生器下一個值
-export const DEFAULT_MEMBER_NICKNAME = '老兵512';          // Google登入.feature: a new account takes the system default, not the guest's nickname
+export const BANNED_WORDS = ['管理員', 'GM'];             // the platform keeps the real list in config (ACCOUNT_NICKNAME_BANNED_WORDS); the mock simulates these two
 // Rewarded ad (AMB-A1=a, backend config): 200 coins, 5 per UTC day, 60 s apart
 export const AD_REWARD = { coins: 200, dailyLimit: 5, cooldownSec: 60 };
 // 發放賽季獎勵.feature (INF-S1): coins by rank 1..5; rank 6+ gets nothing
@@ -32,23 +31,23 @@ export const sponsorTierOf = p => {
   return t >= SPONSOR_TIER2_MIN_TWD ? 2 : t > 0 ? 1 : 0;
 };
 export const SEASON_REWARD_COINS = [1200, 800, 400, 200, 100];
-// Google id_token -> verification result (查詢合併預覽.feature Background)
-export const GOOGLE_TOKENS = { 'g-ok-1': 'g-sub-1', 'g-ok-2': 'g-sub-2' };
 
 const iso = ms => new Date(ms).toISOString().replace('Z', '+00:00');
 
 function player(id, nickname, kind, extra) {
-  return { playerId: id, nickname, playerKind: kind, deviceId: null, isSilverUnlocked: false, isVoided: false,
-    coins: 0, inv: { ATTACK_SPEED: 0, ATTACK: 0, CANNON: 0, LASER: 0 }, bronzeBest: 0, googleSub: null, sponsoredTotalTwd: 0, ...extra };
+  return { playerId: id, nickname, playerKind: kind, isSilverUnlocked: false,
+    coins: 0, inv: { ATTACK_SPEED: 0, ATTACK: 0, CANNON: 0, LASER: 0 }, bronzeBest: 0, sponsoredTotalTwd: 0, ...extra };
 }
 
 export function seed() {
   const players = {
-    1001: player('1001', '勇者248', 'GUEST', { deviceId: 'dev-a', isSilverUnlocked: true, bronzeBest: 9 }),
+    1001: player('1001', '勇者248', 'MEMBER', { isSilverUnlocked: true, bronzeBest: 9 }),
     1002: player('1002', '丙', 'MEMBER', { isSilverUnlocked: true, bronzeBest: 9 }),
-    1003: player('1003', '丁', 'GUEST', { deviceId: 'dev-d' }),
-    1004: player('1004', '戊', 'GUEST', { deviceId: 'dev-e' }),
-    1005: player('1005', '阿明', 'MEMBER', { coins: 300, googleSub: 'g-sub-1' })
+    1003: player('1003', '丁', 'MEMBER'),
+    1004: player('1004', '戊', 'MEMBER'),
+    1005: player('1005', '阿明', 'MEMBER', { coins: 300 }),
+    // the signed-in mock account's own player: a fresh one (default nickname, nothing cleared yet)
+    2001: player('2001', '勇者248', 'MEMBER')
   };
   const board = [
     { boardVersion: '19.0', tier: 'BRONZE', playerId: '1001', isVictory: true, gameSeconds: 120, settledAt: '2026-11-01T10:02:00+00:00', equippedBuff: null },
@@ -59,7 +58,9 @@ export function seed() {
     { boardVersion: '19.0', tier: 'SILVER', playerId: '1001', isVictory: true, gameSeconds: 100, settledAt: '2026-11-01T11:05:00+00:00', equippedBuff: 'LASER' },
     { boardVersion: '19.0', tier: 'SILVER', playerId: '1002', isVictory: false, gameSeconds: 70, settledAt: '2026-11-01T11:05:00+00:00', equippedBuff: null }
   ];
-  return { seq: 2000, players, tokens: {}, refresh: {}, ledger: [], runs: {}, board, fail: {}, adEnabled: true, adEvents: [], topupEnabled: true, topupOutcome: 'PAID', topupOrders: {} };
+  // account: the mock platform session ("refresh cookie" = loggedIn), see handlers/account.js
+  const account = { loggedIn: true, accountId: '6f1c0e2a-0000-4000-8000-000000002001', playerId: '2001' };
+  return { seq: 2001, players, account, tokens: {}, ledger: [], runs: {}, board, fail: {}, adEnabled: true, adEvents: [], topupEnabled: true, topupOutcome: 'PAID', topupOrders: {} };
 }
 
 let db = readJson(KEY, null) || seed();
@@ -69,18 +70,12 @@ export function resetDb(next) { db = next || seed(); persist(); return db; }
 export const nextId = () => String(++db.seq);
 export const now = () => iso(Date.now());
 
-export function issueToken(playerId, withRefresh) {
+/** A mock platform access token for the player (opaque string; db.tokens maps it back). */
+export function issueToken(playerId) {
   const accessToken = 'mock-at-' + nextId();
   db.tokens[accessToken] = { playerId, expired: false };
-  let refreshToken = null;
-  if (withRefresh) { refreshToken = 'mock-rt-' + nextId(); db.refresh[refreshToken] = playerId; }
   persist();
-  return {
-    playerId, playerKind: db.players[playerId].playerKind, accessToken, accessTokenExpiresIn: 900,
-    hasRefreshToken: !!withRefresh, refreshToken,
-    refreshTokenExpiresIn: withRefresh ? 2592000 : null,
-    refreshTokenExpiresAt: withRefresh ? iso(Date.now() + 2592000e3) : null
-  };
+  return { accessToken };
 }
 
 export function addLedger(playerId, entry) {
@@ -164,9 +159,12 @@ export const controls = {
   failNext(operationId, how, times = 1) { db.fail[operationId] = { how, left: times }; persist(); },
   clearFail(operationId) { delete db.fail[operationId]; persist(); },
   expireTokens() { for (const t of Object.values(db.tokens)) t.expired = true; persist(); },
-  /** Refresh tokens past their 30 days: the next refresh answers 401002. */
-  expireRefreshTokens() { db.expiredRefresh = Object.keys(db.refresh); persist(); },
-  /** Patch the player behind the current device's session (coins, isSilverUnlocked, inv, bronzeBest...). */
+  /** Platform session: signed out (no refresh cookie) or signed in as `playerId` (default 2001). Reload afterwards. */
+  signOut() { db.account.loggedIn = false; persist(); },
+  signIn(playerId = '2001') { db.account.loggedIn = true; db.account.playerId = String(playerId); persist(); },
+  /** The player behind the signed-in platform account. */
+  myId() { return db.account.playerId; },
+  /** Patch a player (coins, isSilverUnlocked, inv, bronzeBest...). */
   patchPlayer(playerId, patch) { Object.assign(db.players[playerId], patch); persist(); },
   seedLedger(playerId, n) {
     for (let i = 0; i < n; i++) addLedger(playerId, i % 9 === 4 ? { ledgerSource: 'MERGE_IN', coinDelta: 50 } : { ledgerSource: 'BOSS_REWARD', coinDelta: TIER_RULES.BRONZE.coins[i % 4], bossSeq: 1 + (i % 4), runId: 'r-' + Math.floor(i / 4) });

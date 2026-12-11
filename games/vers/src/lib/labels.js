@@ -22,13 +22,22 @@ export function lockLine(seq, best) {
   return 'NORMAL 通關後解鎖（目前最佳：' + (best ? '第 ' + best + ' 王' : '尚無成績') + '）';
 }
 
+// Nickname errors of the platform account service (PATCH /api/acct/v1/me, SSO phase 2); nicknames are not unique.
 export function nicknameError(code) {
-  if (code === '400001') return '暱稱不能空白';
-  if (code === '400008') return '暱稱最多 12 個字';
-  if (code === 'acc002') return '暱稱含有不能使用的字';
-  if (code === 'acc005') return '這個暱稱已經有人用了，換一個吧';
+  if (code === 'act003') return '暱稱需為 1 到 12 個字';
+  if (code === 'act015') return '暱稱含有不能使用的字';
+  if (code === 'act010' || code === 'act011') return '登入已失效，請重新登入';
   return NETWORK_MSG;
 }
+
+// Sign-in prompts (signed out = playable, nothing saved). Same tone as the former login banner.
+export const LOGIN_PROMPT = {
+  settle: '這一局沒有記錄。登入後，之後的成績才會保留。',
+  buy: '購買需要先登入',
+  ad: '登入後才能領取獎勵',
+  nickname: '登入後可設定暱稱',
+  extra: '登入後開放'
+};
 
 /** Result-screen "next goal" line (G09) while EXTRA is locked; null once unlocked (FE-22: no coin target). */
 export function nextGoal(progress) {

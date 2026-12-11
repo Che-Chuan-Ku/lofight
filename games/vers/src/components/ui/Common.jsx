@@ -96,16 +96,15 @@ export function PrimaryButton({ busy, children, className = '', onClick, ...rest
   );
 }
 
-/** Non-blocking login prompt (region, polite announcement, no scrim, never steals focus). */
 /**
- * Non-blocking login banner. onShown runs once when it is really on screen (banner flags are stored only then);
- * loginLabel / onSecondary add the shop variant (登入 + 再等等, D-03 human ruling A).
+ * Non-blocking sign-in prompt (region, polite announcement, no scrim, never steals focus). onShown runs once when it is
+ * really on screen; loginLabel / onSecondary add an optional second action.
  */
-export function LoginBanner({ text, onLogin, onClose, onShown, loginLabel = '登入保存', secondaryLabel, onSecondary }) {
+export function LoginBanner({ text, onLogin, onClose, onShown, loginLabel = '登入', secondaryLabel, onSecondary }) {
   const shown = useRef(onShown);
   useEffect(() => { if (shown.current) shown.current(); }, []);
   return (
-    <div className={'banner in' + (onSecondary ? ' two' : '')} role="region" aria-label="保存進度提示">
+    <div className={'banner in' + (onSecondary ? ' two' : '')} role="region" aria-label="登入提示">
       <p aria-live="polite">{text}</p>
       <button type="button" className="btn-primary sm" onClick={onLogin}><span className="lbl">{loginLabel}</span></button>
       {onSecondary && <button type="button" className="btn-ghost sm" onClick={onSecondary}>{secondaryLabel}</button>}

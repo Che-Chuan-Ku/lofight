@@ -1,32 +1,32 @@
 // 常見問題 (specs/ui/內容頁.md). Rendered to dist/faq.html with FAQPage JSON-LD.
 // Answers stay qualitative: no prices, cooldowns, odds, character limits, or reward amounts.
-// Topics follow the game guide: save/login/device, coins/shop/ad, leaderboards/season, NORMAL vs EXTRA, nickname.
+// Topics follow the game guide: save/login, coins/shop/ad, leaderboards/season, NORMAL vs EXTRA, nickname.
 export const FAQ = {
   title: '常見問題',
-  description: 'DAYWAR ver.S 常見問題：不登入的存檔、換裝置、金幣與商店、看廣告領金幣、排行榜與賽季、NORMAL 與 EXTRA、暱稱。',
+  description: 'DAYWAR ver.S 常見問題：登入與成績保留、金幣與商店、看廣告領金幣、排行榜與賽季、NORMAL 與 EXTRA、暱稱。',
   lead: '問得比較多的幾件事。遊戲沒有那麼多規矩，所以答案也不長。',
   sections: [
     {
-      h: '帳號與裝置',
+      h: '帳號與登入',
       qa: [
         {
-          q: '不登入也能玩嗎？進度存在哪？',
+          q: '不登入也能玩嗎？',
           a: [
-            '不登入也能玩。進度、金幣與道具會留在這台裝置的瀏覽器裡。',
+            '不登入也能玩一整局，但這一局不會留下任何記錄：沒有金幣、沒有排行榜成績，EXTRA 也不會解鎖。',
             '登入、登出都在首頁左上角。'
           ]
         },
         {
           q: '換手機或換電腦，原來的進度還在嗎？',
           a: [
-            '用 Google 帳號登入之後，進度、金幣與道具跟著帳號走，換手機、換電腦都接得上。同一組帳號在另一台裝置登入，就是把進度接上，不必重新打過。',
-            ['沒登入就清除瀏覽器資料，或直接換一台裝置，這台裝置上的進度找不回來。我們會保存哪些資料，見 ', { text: '隱私權政策', href: '/privacy.html' }, '。']
+            '用 DAYWAR 帳號登入之後，進度、金幣與道具跟著帳號走，換手機、換電腦都接得上。同一組帳號在另一台裝置登入，就是把進度接上，不必重新打過。',
+            ['沒登入的時候，什麼都不會保留。我們會保存哪些資料，見 ', { text: '隱私權政策', href: '/privacy.html' }, '。']
           ]
         },
         {
           q: '登出之後，帳號上的東西還在嗎？',
           a: [
-            '登出只讓這台裝置從新的訪客開始。帳號上的進度不會消失，再登入就回來。'
+            '登出後這台裝置就是未登入狀態。帳號上的進度不會消失，再登入就回來。'
           ]
         }
       ]
@@ -52,6 +52,7 @@ export const FAQ = {
           q: '看廣告領金幣是什麼？',
           a: [
             '廣告服務核准之後，商店會出現看廣告領金幣。看完才入帳。',
+            '需要先登入，未登入看了也不會入帳。',
             '核准之前，商店不會有這個選項。'
           ]
         }
@@ -71,7 +72,7 @@ export const FAQ = {
           q: '賽季結束會發生什麼？',
           a: [
             '排行榜以賽季為單位。賽季結束時，會依兩個榜的名次發放金幣給已登入的玩家，下次回到首頁會看到通知。',
-            '未登入的成績一樣會上榜。賽季獎勵只發給登入玩家。'
+            '未登入的成績不會上榜，也不會被記下來。登入之後的成績才算數。'
           ]
         }
       ]
@@ -92,10 +93,10 @@ export const FAQ = {
       h: '暱稱',
       qa: [
         {
-          q: '暱稱怎麼改？會顯示我的 Google 名稱嗎？',
+          q: '暱稱怎麼改？會顯示我的帳號名稱或 Email 嗎？',
           a: [
-            '暱稱在首頁就能改。排行榜用的是這個名字，不是你的 Google 名稱，也不會出現電子郵件。',
-            '空白不行，太長不行，有些字也不能用。沒改過的話，就是一開始那個預設暱稱。'
+            '暱稱在首頁就能改，在 DAYWAR 所有遊戲通用。排行榜用的是這個名字，不是你的 Google 名稱，也不會出現電子郵件。',
+            '空白不行，太長不行，有些字也不能用。沒改過的話，就是註冊時給你的預設暱稱。暱稱可以跟別人一樣。'
           ]
         }
       ]

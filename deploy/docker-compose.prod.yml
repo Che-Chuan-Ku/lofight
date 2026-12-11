@@ -38,7 +38,9 @@ services:
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-lofight}
       DB_USERNAME: ${POSTGRES_USER:-lofight}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in deploy/.env}
+      # SSO phase 2: public half of ACCOUNT_JWT_PRIVATE_KEY (see deploy/env.example); the game only verifies tokens.
+      ACCOUNT_JWT_PUBLIC_KEY: ${ACCOUNT_JWT_PUBLIC_KEY:?set ACCOUNT_JWT_PUBLIC_KEY in deploy/.env}
+      ACCOUNT_JWT_ISSUER: ${ACCOUNT_JWT_ISSUER:-daywar.net}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       ADSENSE_PUBLISHER_ID: ${ADSENSE_PUBLISHER_ID:-}
       ECPAY_ENV: ${ECPAY_ENV:-prod}

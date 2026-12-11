@@ -5,10 +5,14 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.UUID;
 import org.hibernate.annotations.SQLRestriction;
 
 /**
- * Player (guest or member). The id is drawn from players_id_seq before insert so created_by can reference itself.
+ * Player of this game, one per platform account (account_id, SSO phase 2). Rows are created on the first call with a
+ * valid platform token (PlayerAccountService); the internal bigint id stays the key of every other table. The nickname
+ * is a snapshot of the platform nickname, refreshed from the token. Legacy guest columns (device_id, is_voided,
+ * merged_into_player_id) are kept in the schema but no longer written.
  */
 @Entity
 @Table(name = "players")
@@ -17,6 +21,9 @@ public class Player extends AuditedEntity {
 
     @Id
     private Long id;
+
+    @Column(name = "account_id", updatable = false)
+    private UUID accountId;
 
     @Column(name = "player_kind", nullable = false)
     private PlayerKind playerKind;
@@ -63,6 +70,12 @@ public class Player extends AuditedEntity {
         markCreated(now, id);
     }
 
+    /** Member bound to a platform account (tests and fixtures; production rows come from PlayerAccountService). */
+    public Player(Long id, UUID accountId, String nickname, Instant now) {
+        this(id, PlayerKind.MEMBER, nickname, null, now);
+        this.accountId = accountId;
+    }
+
     public boolean isGuest() {
         return playerKind == PlayerKind.GUEST;
     }
@@ -73,20 +86,12 @@ public class Player extends AuditedEntity {
         markUpdated(now, id);
     }
 
-    public void voidInto(Long memberId, Instant now) {
-        this.voided = true;
-        this.voidedAt = now;
-        this.mergedIntoPlayerId = memberId;
-        markUpdated(now, memberId == null ? id : memberId);
-    }
-
-    public void rename(String nickname, Instant now) {
-        this.nickname = nickname;
-        markUpdated(now, id);
-    }
-
     public Long getId() {
         return id;
+    }
+
+    public UUID getAccountId() {
+        return accountId;
     }
 
     public PlayerKind getPlayerKind() {

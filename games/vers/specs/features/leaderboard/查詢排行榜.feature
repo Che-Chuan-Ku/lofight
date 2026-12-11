@@ -8,12 +8,12 @@ Feature: 查詢排行榜
     Given 後端設定的目前版本前兩碼為 "19.0"
     And 系統中有以下玩家：
       | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-      | 甲   | GUEST      | 勇者248  | dev-a    | true             | false    |
-      | 乙   | GUEST      | 勇者248  | dev-b    | false            | false    |
+      | 甲   | MEMBER     | 勇者248  |          | true             | false    |
+      | 乙   | MEMBER     | 勇者248  |          | false            | false    |
       | 丙   | MEMBER     | 丙       |          | true             | false    |
-      | 丁   | GUEST      | 丁       | dev-d    | false            | false    |
-      | 戊   | GUEST      | 戊       | dev-e    | false            | false    |
-      | 無名 | GUEST      | 新兵777  | dev-z    | false            | false    |
+      | 丁   | MEMBER     | 丁       |          | false            | false    |
+      | 戊   | MEMBER     | 戊       |          | false            | false    |
+      | 無名 | MEMBER     | 新兵777  |          | false            | false    |
     And 系統中有以下排行榜成績：
       | 玩家 | boardVersion | tier   | run  | isVictory | gameSeconds | settledAt            |
       | 甲   | 19.0         | BRONZE | r-a1 | true      | 120         | 2026-11-01T10:02:00Z |
@@ -139,10 +139,49 @@ Feature: 查詢排行榜
         | 1    | 勇者248  | true      | 100         | LASER        |
         | 2    | 丙       | false     | 70          |              |
 
+  Rule: 前置（參數）- 未登入也可查詢排行榜（CHANGE 2026-12-11（SSO P2））
+    # 未帶權杖時照常回傳榜單，但沒有自己的名次與鄰近名次；帶了權杖但權杖無效仍被拒
+
+    Example: 未登入時可查詢排行榜，自己名次為空且不回鄰近名次
+      Given 目前未攜帶存取權杖
+      When 查詢排行榜：
+        | tier   | boardVersion |
+        | BRONZE |              |
+      Then 操作成功
+      And 回應中的 "entries" 第 1 筆應為：
+        | rank | nickname | isVictory | gameSeconds |
+        | 1    | 丙       | true      | 110         |
+      And 回應中的 "myRank" 應為空
+      And 回應中的 "neighbors" 應為空
+
+    @error:401001
+    Example: 帶了舊版塔防權杖時被拒
+      Given 目前以玩家 "丁" 的舊版塔防權杖操作
+      When 查詢排行榜：
+        | tier   | boardVersion |
+        | BRONZE |              |
+      Then 操作失敗，錯誤代碼為 "401001"
+
+  Rule: 後置（回應）- 排行榜暱稱為平台暱稱的快照，隨權杖更新（CHANGE 2026-12-11（SSO P2））
+    # 暱稱正本在平台帳號；玩家帶權杖呼叫任何 API 時，若權杖的 nickname 與快照不同即更新快照
+
+    Example: 玩家在平台改暱稱後，下一次帶權杖的請求即更新排行榜上的暱稱
+      Given 目前以玩家 "丁" 的平台權杖操作，權杖暱稱為 "丁丁新名"
+      When 查詢排行榜：
+        | tier   | boardVersion |
+        | BRONZE |              |
+      Then 操作成功
+      And 回應中的 "myRank" 應為：
+        | rank | nickname | isVictory | gameSeconds |
+        | 4    | 丁丁新名 | false     | 95          |
+      And 玩家 "丁" 應為：
+        | nickname |
+        | 丁丁新名 |
+
   Rule: 後置（回應）- 應回傳查詢者自己的名次與上下各 2 名
     # 澄清 ASM-06（2026-10-29）採 A：依 G03 回傳自己名次與上下各 2 名
     # 澄清 BDY-08（2026-10-29）採 A：查詢者在該榜無成績時自己名次回空值、不回鄰近名次；已在前 15 名內仍照常回傳自己名次與上下各 2 名
-    # 推論（使用者未裁決）：上下不足 2 名時有幾名回幾名；查詢者以存取權杖識別（guest 以 guest id）；依所查（版本前兩碼, 階層）分組計算
+    # 推論（使用者未裁決）：上下不足 2 名時有幾名回幾名；查詢者以存取權杖識別（CHANGE 2026-12-11（SSO P2）：平台帳號對應的玩家）；依所查（版本前兩碼, 階層）分組計算
 
     Example: 回傳查詢者自己的名次與上下各 2 名
       When 查詢排行榜：

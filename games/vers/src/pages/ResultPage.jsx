@@ -1,9 +1,11 @@
 // 局末結算畫面 (specs/ui/局末結算畫面.md; prototype result()).
 // status: submitting | ok | invalid (gam003/gam004) | error (network, retry is idempotent) | offline (run never opened)
+// | signedout (played signed out: nothing was sent, a non-blocking sign-in hint is shown; the run is never saved later)
 import { useEffect, useRef, useState } from 'react';
-import { BossIcon, RetryBox, Skeletons, LoginBanner, useTitleFocus } from '../components/ui/Common.jsx';
+import { BossIcon, RetryBox, Skeletons, useTitleFocus } from '../components/ui/Common.jsx';
 import { TierBadge } from '../components/ui/Icons.jsx';
 import { deathLine } from '../lib/settlement.js';
+import { LOGIN_PROMPT } from '../lib/labels.js';
 
 const STEP = 250;
 
@@ -40,7 +42,22 @@ function Breakdown({ settlement, onDone, skip, animate }) {
   );
 }
 
-export default function ResultPage({ run, goal, banner, onAgain, onHome, onRetry, onBannerLogin, onBannerClose, onBannerShown }) {
+// Signed-out result: one bar under the title, never a modal; 先不要 only hides it (the run is not saved afterwards).
+function SettleHint({ onLogin }) {
+  const [open, setOpen] = useState(true);
+  if (!open) return null;
+  return (
+    <div className="settle-hint" role="status">
+      <p>{LOGIN_PROMPT.settle}</p>
+      <div className="settle-hint__actions">
+        <button type="button" className="btn-secondary sm" onClick={onLogin}>登入</button>
+        <button type="button" className="btn-ghost sm" onClick={() => setOpen(false)}>先不要，繼續玩</button>
+      </div>
+    </div>
+  );
+}
+
+export default function ResultPage({ run, goal, onAgain, onHome, onRetry, onLogin }) {
   const h1 = useTitleFocus();
   const content = useRef(null), unlockRef = useRef(null);
   const [skip, setSkip] = useState(false);
@@ -72,6 +89,8 @@ export default function ResultPage({ run, goal, banner, onAgain, onHome, onRetry
     mid = <>{slow && <p className="msg info center" role="status">正在送出成績…</p>}<Skeletons n={3} /></>;
   } else if (status === 'error') {
     mid = <RetryBox onRetry={onRetry} />;
+  } else if (status === 'signedout') {
+    mid = null;
   } else if (status === 'offline') {
     mid = <div className="invalid" role="status">連線不穩，這局沒有保存</div>;
   } else if (invalid) {
@@ -97,11 +116,11 @@ export default function ResultPage({ run, goal, banner, onAgain, onHome, onRetry
   }
   return (
     <div className="page menu enter">
-      <div>{banner && <LoginBanner text={banner} onLogin={onBannerLogin} onClose={onBannerClose} onShown={onBannerShown} />}</div>
       <div className="result-title">
         <h1 tabIndex={-1} ref={h1} className={win ? undefined : 'lose'}>{title}</h1>
         <p>{deathLine(body)}</p>
       </div>
+      {status === 'signedout' && <SettleHint onLogin={onLogin} />}
       <main className={'content' + (scrolled ? ' scrolled' : '')} ref={content} style={{ paddingTop: 'var(--space-4)' }}
         onScroll={e => setScrolled(e.currentTarget.scrollTop > 0)}>
         {mid}

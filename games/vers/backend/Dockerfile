@@ -10,6 +10,8 @@ WORKDIR /web/games/vers
 COPY games/vers/package.json games/vers/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY shared/site-chrome/ /web/shared/site-chrome/
+# Platform account client (src/lib/session.js imports ../../../../shared/account-client/account-client.js).
+COPY shared/account-client/ /web/shared/account-client/
 COPY games/vers/index.html games/vers/vite.config.js ./
 COPY games/vers/src/ src/
 # scripts/build-pages.mjs writes the D41 static pages (guide / bosses / faq / about / updates / privacy, robots.txt, sitemap.xml) into dist/

@@ -12,6 +12,7 @@
 //   register(email, password) / loginWithPassword(email, password) / loginWithGoogle(idToken) -> Promise<account>
 //   logout() -> Promise<void>
 //   getAccessToken() -> Promise<string|null>
+//   refresh() -> Promise<string|null>; renews now even if the current token looks valid (a game API answered 401)
 //   getState() -> { loggedIn, account }
 //   onChange(fn) -> unsubscribe; fn(state) runs on every sign-in, sign-out and profile change
 //   updateNickname(nickname) -> Promise<account>
@@ -179,6 +180,13 @@ export async function getAccessToken() {
   return ok ? accessToken : null;
 }
 
+export async function refresh() {
+  await init();
+  if (!account) return null;
+  const ok = await renew();
+  return ok ? accessToken : null;
+}
+
 export async function updateNickname(nickname) {
   let token = await getAccessToken();
   if (!token) throw new AccountError(401, 'act011');
@@ -207,7 +215,8 @@ const MESSAGES = {
   act009: 'Google 登入沒有成功，請再試一次。',
   act010: '登入已失效，請重新登入。',
   act011: '登入已失效，請重新登入。',
-  act013: '這個帳號目前無法用這個方式登入，請透過聯絡我們處理。'
+  act013: '這個帳號目前無法用這個方式登入，請透過聯絡我們處理。',
+  act015: '暱稱含有不能使用的字或符號，換一個吧。'
 };
 
 export function describeError(err) {
