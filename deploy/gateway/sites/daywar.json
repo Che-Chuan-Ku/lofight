@@ -5,6 +5,9 @@
   "routes": [
     // Gomoku: its own containers; pages, API and WebSocket all live under /gomoku/.
     { "path": "/gomoku/{**rest}", "upstream": "http://gomoku-app:10000", "service": "gomoku" },
+    // Platform accounts: straight to the account container, so its rate limits see the client address that this
+    // gateway writes into X-Forwarded-For (YARP default transform: Set, i.e. any client-sent value is replaced).
+    { "path": "/api/acct/{**rest}", "upstream": "http://daywar-account:8080", "service": "daywar-account" },
     // Everything else: DAYWAR platform pages, /vers/ and /api/csg/v1/.
     { "path": "/{**rest}", "upstream": "http://daywar-platform:10000", "service": "daywar-platform" }
   ]

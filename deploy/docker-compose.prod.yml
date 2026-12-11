@@ -1,6 +1,7 @@
 # Production stack for a shared VPS: edge gateway (deploy/gateway, YARP, owns 80/443 and HTTPS for every site on the
 # host) -> platform gateway (nginx + platform pages) -> DAYWAR ver.S (Spring Boot + front end) -> PostgreSQL, plus a
-# daily pg_dump sidecar. This stack publishes no host ports.
+# daily pg_dump sidecar. The account service (/api/acct/**) is reached by the edge gateway directly
+# (gateway/sites/daywar.json), not through the platform nginx. This stack publishes no host ports.
 # Run from the repo root on the server:
 #   docker compose --env-file deploy/.env -f deploy/docker-compose.prod.yml up -d --build
 # Secrets live only in deploy/.env (git-ignored; template: deploy/env.example). Required values fail fast when unset.
@@ -15,7 +16,11 @@ services:
     environment:
       PORT: "10000"
       VERS_UPSTREAM: http://vers:8080
+      # No ACCOUNT_UPSTREAM here: /api/acct/** never reaches this nginx in production (the edge gateway routes it to
+      # the account container), and going through nginx would hide the client address from the rate limits.
       ADSENSE_PUBLISHER_ID: ${ADSENSE_PUBLISHER_ID:-}
+      # Rendered into /login.html at start-up; empty = no Google button.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     depends_on:
       - vers
     # The only container the edge gateway can reach: gateway/sites/daywar.json points at http://daywar-platform:10000.
@@ -49,6 +54,49 @@ services:
       db:
         condition: service_healthy
 
+  # Platform accounts. Own database "account" (and role) in the same PostgreSQL, created by account-db-init.
+  account-db-init:
+    image: postgres:16
+    restart: "no"
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-lofight}
+      PGUSER: ${POSTGRES_USER:-lofight}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      ACCOUNT_DB_PASSWORD: ${ACCOUNT_DB_PASSWORD:?set ACCOUNT_DB_PASSWORD in deploy/.env}
+    volumes:
+      - ../platform/account/db-init/init-account-db.sh:/init-account-db.sh:ro
+    entrypoint: ["/bin/sh", "/init-account-db.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  account:
+    build:
+      context: ..
+      dockerfile: platform/account/Dockerfile
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/account
+      DB_USERNAME: account
+      DB_PASSWORD: ${ACCOUNT_DB_PASSWORD:?set ACCOUNT_DB_PASSWORD in deploy/.env}
+      # ES256 private key (PEM, base64 of the PEM, or PEM with \n). No default: the service refuses to start without it.
+      ACCOUNT_JWT_PRIVATE_KEY: ${ACCOUNT_JWT_PRIVATE_KEY:?set ACCOUNT_JWT_PRIVATE_KEY in deploy/.env}
+      ACCOUNT_JWT_ISSUER: ${ACCOUNT_JWT_ISSUER:-daywar.net}
+      ACCOUNT_ALLOWED_ORIGINS: ${ACCOUNT_ALLOWED_ORIGINS:-https://daywar.net,https://www.daywar.net}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      JAVA_OPTS: ${ACCOUNT_JAVA_OPTS:--Xmx192m -Xss512k -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC}
+    depends_on:
+      db:
+        condition: service_healthy
+      account-db-init:
+        condition: service_completed_successfully
+    # The edge gateway reaches it as http://daywar-account:8080 (gateway/sites/daywar.json, /api/acct/**).
+    networks:
+      default:
+      edge:
+        aliases: [daywar-account]
+
   db:
     image: postgres:16
     restart: unless-stopped
@@ -75,6 +123,8 @@ services:
       PGDATABASE: ${POSTGRES_DB:-lofight}
       PGUSER: ${POSTGRES_USER:-lofight}
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      # Further databases in the same server dumped alongside PGDATABASE (space-separated).
+      BACKUP_EXTRA_DATABASES: account
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
     volumes:
       - ./backups:/backups

@@ -19,11 +19,15 @@
 # Site chrome shared by both images (platform/site/build.mjs, games/vers src/styles/site.css + scripts/build-pages.mjs).
 !shared/
 !shared/site-chrome/
+# Account client shared by the platform pages (and later the games); copied into the platform image.
+!shared/account-client/
 # Platform service (platform/Dockerfile): site build script + content + assets, nginx templates, entrypoint.
 !platform/
 !platform/site/
 !platform/nginx/
 !platform/docker-entrypoint.sh
+# Account service (platform/account/Dockerfile): pom, Maven mirror settings and main sources only.
+!platform/account/
 **/.env*
 **/node_modules
 **/.DS_Store
@@ -35,3 +39,9 @@ games/vers/backend/_module-state.yml
 games/vers/backend/DEPLOY.md
 platform/dist
 platform/site/node_modules
+platform/account/src/test
+platform/account/dev
+platform/account/target
+platform/account/mvnw*
+platform/account/.mvn
+platform/account/db-init

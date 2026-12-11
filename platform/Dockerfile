@@ -6,6 +6,7 @@
 FROM node:22.12.0-alpine AS site
 WORKDIR /build
 COPY shared/site-chrome/ shared/site-chrome/
+COPY shared/account-client/ shared/account-client/
 COPY platform/site/ platform/site/
 ARG SITE_URL=https://daywar.net
 ENV SITE_URL=$SITE_URL
@@ -15,6 +16,8 @@ RUN node platform/site/build.mjs
 # official entrypoint, which renders /etc/nginx/templates/*.template.
 FROM nginx:alpine
 COPY --from=site /build/platform/dist/ /usr/share/nginx/html/
+# login.html keeps the __GOOGLE_CLIENT_ID__ placeholder as a template; docker-entrypoint.sh renders it on every start.
+RUN mv /usr/share/nginx/html/login.html /usr/share/nginx/login.html.template
 COPY platform/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY platform/nginx/snippets/ /etc/nginx/snippets/
 COPY platform/docker-entrypoint.sh /platform-entrypoint.sh

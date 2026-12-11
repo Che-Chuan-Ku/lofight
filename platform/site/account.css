@@ -1,0 +1,119 @@
+/* Platform account UI: header login button / nickname chip, nickname dialog, login page panel.
+   Platform pages only (inlined by build.mjs after the shared chrome); the games never load this file.
+   Values follow design-mockups/base.css (auth panel, fields, chip). Prefix pf-. */
+:root {
+  --pf-field-line: #757575;   /* >= 3:1 on the field background */
+  --pf-placeholder: #878787;  /* >= 4.5:1 on the field background */
+  --pf-error: #ff8a80;
+}
+
+/* The platform has no hamburger: the account slot stays in the header at every width. */
+.sc-header-actions.pf-acct { display: flex; }
+.pf-acct [hidden] { display: none !important; }
+
+/* Signed-in chip: avatar initial + nickname; opens a small menu. */
+.pf-acct__wrap { position: relative; }
+.pf-chip {
+  box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px;
+  min-height: var(--sc-touch); max-width: 220px; padding: 0 14px 0 6px;
+  border: 1px solid var(--sc-line-strong); border-radius: 999px; background: transparent;
+  font: 500 14px/1 var(--sc-font-body); color: var(--sc-text); cursor: pointer;
+}
+.pf-chip:hover { background: var(--sc-surface-2); }
+.pf-chip__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--sc-accent); color: var(--sc-accent-ink); font: 700 13px/1 var(--sc-font-body);
+}
+.pf-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; min-width: 168px; padding: 6px;
+  background: var(--sc-surface-1); border: 1px solid var(--sc-line-strong); border-radius: var(--sc-r-md);
+  box-shadow: var(--sc-shadow-card);
+}
+.pf-menu button {
+  box-sizing: border-box; display: flex; align-items: center; width: 100%; min-height: var(--sc-touch); padding: 0 12px;
+  border: 0; border-radius: var(--sc-r-sm); background: transparent; color: var(--sc-text);
+  font: 500 15px/1 var(--sc-font-body); text-align: left; cursor: pointer;
+}
+.pf-menu button:hover, .pf-menu button:focus-visible { background: var(--sc-surface-2); }
+
+/* Nickname dialog */
+.pf-dialog {
+  box-sizing: border-box; width: min(420px, calc(100vw - 32px)); padding: 24px;
+  background: var(--sc-surface-1); color: var(--sc-text); border: 1px solid var(--sc-line-strong);
+  border-radius: var(--sc-r-card); font-family: var(--sc-font-body); line-height: 1.75;
+}
+.pf-dialog::backdrop { background: rgba(0, 0, 0, .6); }
+.pf-dialog h2 { margin: 0 0 16px; font: 900 22px/1.25 var(--sc-font-display); }
+.pf-dialog__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+
+/* Fields (login page and dialog) */
+.pf-field { display: block; margin-bottom: 16px; }
+.pf-field > label { display: block; margin-bottom: 8px; font-size: 14px; color: var(--sc-text-2); }
+.pf-field input {
+  box-sizing: border-box; width: 100%; min-height: var(--sc-touch); padding: 0 14px;
+  background: var(--sc-surface-2); color: var(--sc-text);
+  border: 1px solid var(--pf-field-line); border-radius: var(--sc-r-btn);
+  font: 400 16px/1 var(--sc-font-body);
+}
+.pf-field input::placeholder { color: var(--pf-placeholder); opacity: 1; }
+.pf-field input[aria-invalid="true"] { border-color: var(--pf-error); box-shadow: inset 0 0 0 1px var(--pf-error); }
+.field-error { margin: 8px 0 0; font-size: 14px; line-height: 1.5; font-weight: 700; color: var(--pf-error); }
+.field-error:empty { display: none; }
+.pf-hint { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--sc-text-2); }
+.pf-hint .sc-inline-link, .pf-check .sc-inline-link { padding-top: 10px; padding-bottom: 10px; }
+
+/* Login / register panel */
+.pf-auth-panel {
+  box-sizing: border-box; max-width: 420px; margin-top: 24px; padding: 24px;
+  background: var(--sc-surface-1); border: 1px solid var(--sc-line); border-radius: var(--sc-r-card);
+}
+.pf-seg {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 20px;
+  background: var(--sc-surface-2); border-radius: var(--sc-r-btn);
+}
+.pf-seg label {
+  display: flex; align-items: center; justify-content: center; min-height: var(--sc-touch);
+  border-radius: 8px; font-weight: 700; font-size: 15px; color: var(--sc-text-2); cursor: pointer;
+}
+/* Selected segment is inverted so the state does not rely on text colour alone. */
+.pf-seg input:checked + label { background: var(--sc-text); color: var(--sc-bg); }
+.pf-seg input:focus-visible + label { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
+.pf-auth-panel[data-mode="login"] .pf-only-reg, .pf-auth-panel[data-mode="register"] .pf-only-login { display: none; }
+
+/* Consent checkbox: the real input is visually hidden; the whole 44px-tall label is the tap target. */
+.pf-check {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--sc-touch);
+  font-size: 14px; line-height: 1.6; color: var(--sc-text-2); cursor: pointer;
+}
+.pf-check::before {
+  content: ""; flex: none; box-sizing: border-box; width: 22px; height: 22px;
+  border: 2px solid var(--pf-field-line); border-radius: 6px; background: var(--sc-surface-2);
+}
+.pf-check-input:checked + .pf-check::before {
+  border-color: var(--sc-text); background: var(--sc-text)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%23121212' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+.pf-check-input:focus-visible + .pf-check::before { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
+.pf-check-input[aria-invalid="true"] + .pf-check::before { border-color: var(--pf-error); }
+.pf-consent { margin-bottom: 16px; }
+
+.pf-form-error { margin: 0 0 12px; }
+.pf-auth-or { display: flex; align-items: center; gap: 12px; margin: 16px 0; font-size: 13px; color: var(--sc-text-2); }
+.pf-auth-or::before, .pf-auth-or::after { content: ""; flex: 1; height: 1px; background: var(--sc-line); }
+.pf-google-btn { display: flex; justify-content: center; min-height: var(--sc-touch); }
+.pf-auth-note { margin: 16px 0 0; font-size: 14px; line-height: 1.6; color: var(--sc-text-2); text-align: center; }
+
+/* Submitting state: spinner before the label, clicks ignored. */
+.sc-btn.is-loading { pointer-events: none; opacity: .85; }
+.sc-btn.is-loading::before {
+  content: ""; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: pf-spin .8s linear infinite;
+}
+@keyframes pf-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sc-btn.is-loading::before { animation: none; } }
+@media (max-width: 479.98px) {
+  .pf-auth-panel { padding: 20px 16px; }
+  .pf-chip { max-width: 160px; }
+}

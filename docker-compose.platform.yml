@@ -1,6 +1,9 @@
-# Local integration: platform gateway + DAYWAR ver.S + PostgreSQL. Entry point: http://localhost:8088
+# Local integration: platform gateway + account service + DAYWAR ver.S + PostgreSQL. Entry point: http://localhost:8088
 #   docker compose -f docker-compose.platform.yml up -d --build
-# Build context is the repo root for both images (root .dockerignore is an allow-list).
+# Build context is the repo root for every image (root .dockerignore is an allow-list).
+# There is no edge gateway locally: the platform nginx forwards /api/acct/ to the account service (ACCOUNT_UPSTREAM).
+# LOCAL ONLY: the account service signs with the public development key (platform/account/dev/) and sends the refresh
+# cookie without Secure (plain http). deploy/docker-compose.prod.yml has neither.
 services:
   db:
     image: postgres:16
@@ -15,6 +18,43 @@ services:
       retries: 10
     volumes:
       - platform-db-data:/var/lib/postgresql/data
+
+  # Idempotent: creates the "account" role and database when missing, also on an existing data volume.
+  account-db-init:
+    image: postgres:16
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: api_dev
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      ACCOUNT_DB_PASSWORD: ${ACCOUNT_DB_PASSWORD:-account-local-dev-only}
+    volumes:
+      - ./platform/account/db-init/init-account-db.sh:/init-account-db.sh:ro
+    entrypoint: ["/bin/sh", "/init-account-db.sh"]
+
+  account:
+    build:
+      context: .
+      dockerfile: platform/account/Dockerfile
+    depends_on:
+      account-db-init:
+        condition: service_completed_successfully
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/account
+      DB_USERNAME: account
+      DB_PASSWORD: ${ACCOUNT_DB_PASSWORD:-account-local-dev-only}
+      ACCOUNT_JWT_PRIVATE_KEY_FILE: /run/dev-keys/dev-only-es256.pem
+      ACCOUNT_ALLOW_DEV_KEY: "true"
+      ACCOUNT_COOKIE_SECURE: "false"
+      ACCOUNT_ALLOWED_ORIGINS: http://localhost:8088
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    volumes:
+      - ./platform/account/dev:/run/dev-keys:ro
+    # No published port: reached through the platform nginx (/api/acct/).
 
   vers:
     build:
@@ -44,10 +84,13 @@ services:
       dockerfile: platform/Dockerfile
     depends_on:
       - vers
+      - account
     environment:
       PORT: "10000"
       VERS_UPSTREAM: http://vers:8080
+      ACCOUNT_UPSTREAM: http://account:8080
       ADSENSE_PUBLISHER_ID: ${ADSENSE_PUBLISHER_ID:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
       - "8088:10000"
 

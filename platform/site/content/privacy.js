@@ -5,8 +5,8 @@ import { LINKTREE_URL, CONTACT_EMAIL, ADS_SETTINGS_URL, GOOGLE_ADS_POLICY_URL } 
 
 export const PRIVACY = {
   title: '隱私權政策',
-  description: 'DAYWAR 隱私權政策：Google 廣告與 Cookie、如何關閉個人化廣告、使用 Google 登入時保存的資料與用途、未登入時的裝置識別碼。',
-  updated: '2026-11-04',
+  description: 'DAYWAR 隱私權政策：Google 廣告與 Cookie、如何關閉個人化廣告、註冊帳號與使用 Google 登入時保存的資料與用途、未登入時的裝置識別碼。',
+  updated: '2026-12-11',
   sections: [
     {
       h: '適用範圍',
@@ -23,6 +23,26 @@ export const PRIVACY = {
           ['你可以到 ', { text: 'Google 廣告設定', href: ADS_SETTINGS_URL }, ' 關閉個人化廣告。'],
           ['Google 如何使用這些資料，請見 ', { text: 'Google 廣告相關政策', href: GOOGLE_ADS_POLICY_URL }, '。']
         ] }
+      ]
+    },
+    {
+      h: '註冊 DAYWAR 帳號時',
+      blocks: [
+        '我們會保存：',
+        { ul: [
+          'Email，作為你的帳號。',
+          '密碼。只保存經過單向雜湊處理的結果，我們無法得知你原本輸入的密碼。',
+          '暱稱。',
+          '使用 Google 登入時，Google 提供的帳號識別。'
+        ] },
+        '用途：',
+        { ul: [
+          '辨識你的帳號，讓你在站內的遊戲使用同一個身分。',
+          '維持登入狀態。登入後，瀏覽器會保存一個登入用的 Cookie；登出後即失效。',
+          '防止濫用。登入與註冊時，我們會短暫記錄嘗試次數與來源位址。'
+        ] },
+        '你的 Email 不會顯示在任何頁面，也不會提供給其他玩家。我們目前不會寄信給你。',
+        ['想刪除帳號，請透過 ', { text: '聯絡頁', href: '/contact.html' }, ' 提出。']
       ]
     },
     {

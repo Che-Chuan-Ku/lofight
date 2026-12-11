@@ -1,8 +1,9 @@
-// Platform static site: game picker (index.html) + privacy / terms / contact + robots.txt / sitemap.xml.
+// Platform static site: game picker (index.html) + privacy / terms / contact + login (login.html) + robots.txt / sitemap.xml.
 // Zero dependencies. Writes ../dist/ (platform/dist locally, /build/dist in the Docker build).
 // Chrome (header, footer, page and card styles, theme) is the shared single source in shared/site-chrome/, the same
 // files games/vers uses; the Docker build copies that folder next to platform/ (platform/Dockerfile).
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -18,15 +19,32 @@ const ASSETS = '/assets/platform/';
 // Noto Sans TC for text; Luckiest Guy only for the DAYWAR ver.S card title (same request as the game pages).
 const FONTS = 'https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Noto+Sans+TC:wght@400;500;700;900&display=swap';
 const SHARED = here('../../shared/site-chrome/');
-const CSS = readFileSync(new URL('chrome.css', SHARED), 'utf8') + '\n' + readFileSync(new URL('theme-platform.css', SHARED), 'utf8');
+// account.css (platform only: header account slot, login panel, nickname dialog) follows the shared chrome.
+const CSS = readFileSync(new URL('chrome.css', SHARED), 'utf8') + '\n' + readFileSync(new URL('theme-platform.css', SHARED), 'utf8')
+  + '\n' + readFileSync(here('./account.css'), 'utf8');
 
-// Platform-level navigation only (no login yet: the header's right side stays empty); each game keeps its own
-// navigation under its own path.
+// Account scripts, served from /assets/platform/ with a content hash in the URL (that path is cached for a day).
+// account-client.js is the shared client in shared/account-client/ (the Docker build copies it next to platform/).
+const ACCOUNT_CLIENT_SRC = readFileSync(here('../../shared/account-client/account-client.js'), 'utf8');
+const shortHash = t => createHash('sha256').update(t).digest('hex').slice(0, 10);
+const CLIENT_VERSION = shortHash(ACCOUNT_CLIENT_SRC);
+// Pin the client import to its hashed URL so a new client never meets a cached page script (and vice versa).
+const pinClient = t => t.replace("from './account-client.js';", "from './account-client.js?v=" + CLIENT_VERSION + "';");
+const SCRIPTS = {
+  'account-client.js': ACCOUNT_CLIENT_SRC,
+  'account-ui.js': pinClient(readFileSync(here('./account-ui.js'), 'utf8')),
+  'login.js': pinClient(readFileSync(here('./login.js'), 'utf8'))
+};
+const scriptTag = name => '<script type="module" src="' + ASSETS + name + '?v=' + shortHash(SCRIPTS[name]) + '"></script>';
+
+// Platform-level navigation only; the header's right side is the account slot. Each game keeps its own navigation
+// under its own path.
 const FOOTER = [
   { file: 'privacy.html', label: '隱私權政策' },
   { file: 'terms.html', label: '服務條款' },
   { file: 'contact.html', label: '聯絡我們' }
 ];
+// login.html is deliberately absent (noindex).
 const SITEMAP = ['', 'privacy.html', 'terms.html', 'contact.html'];
 
 // Card shape: { id, name, description, media, href }. Each card's colours live in theme-platform.css
@@ -88,18 +106,22 @@ function footerNav(file) {
 // Old links such as /#stage pointed at the game home; send them to the game now living under /vers/.
 const STAGE_JS = `<script>if (location.hash === '#stage') location.replace('/vers/#stage');</script>`;
 
-// Header: the wordmark only (login comes with the platform accounts, later). No drawer: nothing to put in it.
-function chrome(file) {
+// Header: the wordmark and, on the right, the account slot. Static HTML holds only the low-key "登入" link (works
+// without JS); account-ui.js swaps in the nickname chip when signed in. The login page itself has no slot. No drawer.
+const ACCOUNT_SLOT = '<div class="sc-header-actions pf-acct" data-acct>'
+  + '<a class="sc-btn sc-btn--ghost" href="/login.html" data-acct-login>登入</a></div>';
+function chrome(file, account) {
   const cur = file === '' ? ' aria-current="page"' : '';
   return `<a class="sc-skip" href="#main">跳到主要內容</a>
 <header class="sc-header">
   <div class="sc-header__inner">
     <a class="sc-brandmark" href="/"${cur} aria-label="DAYWAR 所有遊戲" title="所有遊戲">${SITE}</a>
+    ${account ? ACCOUNT_SLOT : ''}
   </div>
 </header>`;
 }
 
-function page({ file, title, fullTitle, description, lead, body, head = '' }) {
+function page({ file, title, fullTitle, description, lead, body, head = '', account = true, script = 'account-ui.js' }) {
   return `<!doctype html>
 <html lang="zh-Hant">
 <head>
@@ -115,9 +137,10 @@ function page({ file, title, fullTitle, description, lead, body, head = '' }) {
 ${CSS}
 </style>
 ${head}
+${scriptTag(script)}
 </head>
 <body class="sc-doc">
-${chrome(file)}
+${chrome(file, account)}
 <main class="sc-page" id="main" tabindex="-1">
 <section>
 <h1>${esc(title)}</h1>
@@ -143,6 +166,49 @@ function gamesBody() {
   return '<section aria-label="遊戲清單">\n<ul class="sc-card-grid sc-platform-grid">\n' + cards + '\n<li class="sc-soon-strip">' + SOON + '</li>\n</ul>\n</section>';
 }
 
+// Login / register panel (design-mockups/platform.html "登入 / 註冊"). No password-reset flow, no guest option.
+function loginBody() {
+  return `<section aria-label="登入或註冊">
+<div class="pf-auth-panel" data-mode="login">
+<div class="pf-seg" role="radiogroup" aria-label="登入或註冊">
+<input class="sc-sr-only" type="radio" name="authmode" id="m-login" value="login" checked><label for="m-login">登入</label>
+<input class="sc-sr-only" type="radio" name="authmode" id="m-reg" value="register"><label for="m-reg">註冊</label>
+</div>
+<form id="auth-form" novalidate>
+<div class="pf-field">
+<label for="f-email">Email</label>
+<input id="f-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-describedby="f-email-err">
+<p class="field-error" id="f-email-err" role="alert"></p>
+</div>
+<div class="pf-field pf-only-login">
+<label for="f-pw">密碼</label>
+<input id="f-pw" name="password" type="password" autocomplete="current-password" aria-describedby="f-pw-err f-pw-help">
+<p class="field-error" id="f-pw-err" role="alert"></p>
+<p class="pf-hint" id="f-pw-help">忘記密碼時，目前請透過<a class="sc-inline-link" href="/contact.html">聯絡我們</a>處理。</p>
+</div>
+<div class="pf-field pf-only-reg">
+<label for="f-pw-new">密碼</label>
+<input id="f-pw-new" name="new-password" type="password" autocomplete="new-password" aria-describedby="f-pw-new-err f-pw-new-help">
+<p class="field-error" id="f-pw-new-err" role="alert"></p>
+<p class="pf-hint" id="f-pw-new-help">8 到 72 個字元。</p>
+</div>
+<div class="pf-consent pf-only-reg">
+<input class="sc-sr-only pf-check-input" type="checkbox" id="f-consent" name="consent" aria-describedby="f-consent-err">
+<label class="pf-check" for="f-consent"><span>我已閱讀並同意<a class="sc-inline-link" href="/terms.html" target="_blank" rel="noopener">服務條款</a>與<a class="sc-inline-link" href="/privacy.html" target="_blank" rel="noopener">隱私權政策</a>。</span></label>
+<p class="field-error" id="f-consent-err" role="alert"></p>
+</div>
+<p class="field-error pf-form-error" id="f-form-err" role="alert"></p>
+<button class="sc-btn sc-btn--primary sc-btn--block" id="f-submit" type="submit">登入</button>
+</form>
+<div data-google hidden>
+<div class="pf-auth-or">或</div>
+<div class="pf-google-btn" id="g-btn" aria-label="使用 Google 繼續"></div>
+</div>
+<p class="pf-auth-note">沒登入也能玩，但成績不會保留。</p>
+</div>
+</section>`;
+}
+
 const updated = d => '\n<p class="sc-meta sc-section">最後更新：<time datetime="' + esc(d) + '">' + esc(d) + '</time></p>';
 
 const out = {
@@ -161,6 +227,12 @@ const out = {
     body: sections(TERMS.sections) + updated(TERMS.updated)
   }),
   'contact.html': page({ file: 'contact.html', title: CONTACT.title, description: CONTACT.description, lead: CONTACT.lead, body: sections(CONTACT.sections) }),
+  // GOOGLE_CLIENT_ID is written into the meta tag at container start (platform/docker-entrypoint.sh), like the game.
+  'login.html': page({
+    file: 'login.html', title: '登入 / 註冊', description: '登入或註冊 DAYWAR 帳號。',
+    lead: '一個帳號，通用站內所有遊戲。', body: loginBody(), account: false, script: 'login.js',
+    head: '<meta name="robots" content="noindex">\n<meta name="google-client-id" content="__GOOGLE_CLIENT_ID__">'
+  }),
   'robots.txt': 'User-agent: *\nAllow: /\n\nSitemap: ' + SITE_URL + '/sitemap.xml\nSitemap: ' + SITE_URL + '/vers/sitemap.xml\n',
   'sitemap.xml': '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + SITEMAP.map(f => '  <url><loc>' + esc(SITE_URL + '/' + f) + '</loc></url>').join('\n')
@@ -171,6 +243,7 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist + 'assets/platform', { recursive: true });
 for (const [name, text] of Object.entries(out)) writeFileSync(dist + name, text);
 for (const f of ['logo-sprite.png', 'game-card-daywar.png', 'game-thumb-daywar.png', 'game-thumb-gomoku.png']) copyFileSync(fileURLToPath(here('./assets/' + f)), dist + 'assets/platform/' + f);
+for (const [name, text] of Object.entries(SCRIPTS)) writeFileSync(dist + 'assets/platform/' + name, text);
 
 // Build-time assertions: the picker must link every playable game and the legal pages must keep their copy.
 const idx = out['index.html'];
@@ -178,21 +251,50 @@ for (const g of GAMES) if (!idx.includes('href="' + g.href + '"')) throw new Err
 // Unreleased games: one "more games" strip, no placeholder card and no disabled button.
 if ((idx.match(/class="sc-soon-strip">/g) || []).length !== 1 || !idx.includes('<li class="sc-soon-strip">' + SOON + '</li>')) throw new Error('index.html "more games" strip missing');
 if (/即將推出|disabled/.test(idx)) throw new Error('index.html must not show a placeholder card or a disabled button');
-// No login in this phase (platform accounts come later): no login button, panel or field anywhere.
-for (const [f, html] of Object.entries(out)) {
-  if (!/\.html$/.test(f)) continue;
-  const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
-  if (/登入|<button/.test(header) || /<input|<form/.test(html)) throw new Error(f + ' must not carry login UI yet');
-}
-// Shared chrome on every page: wordmark -> /, exactly one <h1>, the three legal / contact links in the footer.
+// Account UI. Home and the three legal / contact pages: the header carries exactly the low-key login link to
+// /login.html (the chip is built by account-ui.js), and no page other than login.html has a form or a field.
 for (const f of ['index.html', 'privacy.html', 'terms.html', 'contact.html']) {
+  const html = out[f];
+  const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+  if (!header.includes(ACCOUNT_SLOT)) throw new Error(f + ' header must carry the account slot with the login link');
+  if ((header.match(/登入/g) || []).length !== 1 || /<button|<input|<form/.test(header)) throw new Error(f + ' header: only the login link, no buttons or fields');
+  if (/<input|<form/.test(html)) throw new Error(f + ' must not carry a form or a field');
+  if (!html.includes(scriptTag('account-ui.js'))) throw new Error(f + ' must load account-ui.js');
+}
+// Login page: one form, the approved copy, no password-reset flow, no guest option, never indexed, Google id injected
+// at start-up only.
+{
+  const html = out['login.html'];
+  const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+  if (/data-acct|登入/.test(header)) throw new Error('login.html header must not carry the account slot');
+  if ((html.match(/<form[\s>]/g) || []).length !== 1) throw new Error('login.html must have exactly one form');
+  for (const s of ['id="m-login"', 'id="m-reg"', 'id="f-email"', 'autocomplete="current-password"', 'autocomplete="new-password"',
+    'type="checkbox" id="f-consent"', 'href="/terms.html"', 'href="/privacy.html"', 'class="field-error"',
+    '沒登入也能玩，但成績不會保留。', '<a class="sc-inline-link" href="/contact.html">聯絡我們</a>',
+    '<meta name="robots" content="noindex">', '<meta name="google-client-id" content="__GOOGLE_CLIENT_ID__">', scriptTag('login.js')]) {
+    if (!html.includes(s)) throw new Error('login.html missing ' + s);
+  }
+  if (/忘記密碼？|重設密碼|訪客|guest/i.test(html)) throw new Error('login.html must not offer password reset or a guest option');
+  if (out['sitemap.xml'].includes('login.html')) throw new Error('sitemap.xml must not list login.html');
+}
+// Player-facing copy rules (CLAUDE.md): no tier adjectives, no ad-nudging words.
+for (const [f, text] of Object.entries({ ...out, ...SCRIPTS })) {
+  if (!/\.(html|js)$/.test(f)) continue;
+  const m = text.match(/經典|特殊|基本|進階|普通|困難|贊助|支持我們/);
+  if (m) throw new Error(f + ' contains the forbidden word ' + m[0]);
+}
+// Access tokens stay in memory: no script may touch web storage.
+const stripComments = t => t.replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+for (const [f, text] of Object.entries(SCRIPTS)) if (/localStorage|sessionStorage|indexedDB|document\.cookie/.test(stripComments(text))) throw new Error(f + ' must not use web storage');
+// Shared chrome on every page: wordmark -> /, exactly one <h1>, the three legal / contact links in the footer.
+for (const f of ['index.html', 'privacy.html', 'terms.html', 'contact.html', 'login.html']) {
   const html = out[f];
   if (!html.includes('class="sc-brandmark" href="/"')) throw new Error(f + ' wordmark must link to /');
   if ((html.match(/<h1[\s>]/g) || []).length !== 1) throw new Error(f + ' should have exactly one <h1>');
   for (const p of FOOTER) if (!html.includes('href="/' + p.file + '"')) throw new Error(f + ' footer missing ' + p.file);
 }
 if (!idx.includes("location.replace('/vers/#stage')")) throw new Error('index.html missing the #stage redirect');
-for (const f of ['privacy.html', 'terms.html', 'contact.html']) if (/adsbygoogle|pagead|DayWar/.test(out[f])) throw new Error(f + ' has ad code or an old brand string');
+for (const f of ['privacy.html', 'terms.html', 'contact.html', 'login.html']) if (/adsbygoogle|pagead|DayWar/.test(out[f])) throw new Error(f + ' has ad code or an old brand string');
 if (!out['contact.html'].includes('mailto:kksjkdkk9933@gmail.com')) throw new Error('contact.html lost the public email');
 
 console.log('platform build: wrote ' + Object.keys(out).join(', ') + ' (SITE_URL=' + SITE_URL + ')');

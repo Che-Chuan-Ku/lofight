@@ -4,9 +4,9 @@ import { LINKTREE_URL, CONTACT_EMAIL, ADS_SETTINGS_URL, GOOGLE_ADS_POLICY_URL } 
 
 export const TERMS = {
   title: '服務條款',
-  description: 'DAYWAR 服務條款：免費遊玩、Google 登入、金幣與道具沒有現金價值、暱稱、廣告、服務中斷與免責，以及聯絡方式。',
+  description: 'DAYWAR 服務條款：免費遊玩、帳號註冊與登入、金幣與道具沒有現金價值、暱稱、廣告、服務中斷與免責，以及聯絡方式。',
   lead: '下面這些，都是遊戲現在已經在做的事。',
-  updated: '2026-11-06',
+  updated: '2026-12-11',
   sections: [
     {
       id: 'free',
@@ -20,6 +20,8 @@ export const TERMS = {
       id: 'login',
       h: '登入',
       blocks: [
+        '你可以用 Email 與密碼註冊 DAYWAR 帳號，或使用 Google 帳號登入。一個帳號通用站內的遊戲。',
+        '請使用你自己的 Email，並妥善保管密碼。以大量註冊、猜測他人密碼等方式濫用服務時，我們可能限制或停用相關帳號。',
         '不登入也能玩。進度、金幣與道具留在這台裝置的瀏覽器裡。清除瀏覽器資料或換裝置，這些進度找不回來。',
         '使用 Google 帳號登入後，進度、金幣與道具跟著帳號走，換手機、換電腦都接得上。',
         '登入時保存的是帳號識別、暱稱與遊戲進度，用來辨識帳號、在不同裝置保存進度與金幣，以及在排行榜顯示暱稱與成績。',

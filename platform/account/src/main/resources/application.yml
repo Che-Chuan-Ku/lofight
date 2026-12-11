@@ -1,0 +1,82 @@
+spring:
+  application:
+    name: account
+  main:
+    banner-mode: "off"
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/account}
+    username: ${DB_USERNAME:account}
+    password: ${DB_PASSWORD:}
+    hikari:
+      # Small pool: one instance, short queries.
+      maximum-pool-size: 5
+      minimum-idle: 1
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  mvc:
+    # Unknown paths answer through GlobalExceptionHandler (JSON envelope), not the Whitelabel page.
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: false
+
+server:
+  port: ${SERVER_PORT:8080}
+  # The service sits behind the edge gateway / platform nginx; client IPs come from X-Forwarded-For (ClientIpResolver),
+  # so Tomcat must not rewrite remote addresses itself.
+  forward-headers-strategy: none
+  tomcat:
+    threads:
+      max: 32
+      min-spare: 2
+    accept-count: 50
+  error:
+    include-message: never
+    include-stacktrace: never
+
+logging:
+  level:
+    root: WARN
+    net.daywar.account: INFO
+    org.springframework.boot.web.embedded.tomcat: INFO
+
+account:
+  # JWT "iss". Games verify it together with the JWKS.
+  issuer: ${ACCOUNT_JWT_ISSUER:daywar.net}
+  audiences: [vers, gmk]
+  access-token-ttl: 15m
+  refresh-token-ttl: 30d
+  # A rotated refresh token presented again within this window is not a replay (parallel tabs, a response lost on
+  # the way); it gets a fresh sibling token instead of revoking the account. 0 disables the grace.
+  refresh-token-grace: ${ACCOUNT_REFRESH_TOKEN_GRACE:30s}
+  jwt:
+    # PEM (PKCS#8 "PRIVATE KEY" or SEC1 "EC PRIVATE KEY", P-256). Accepted as the raw PEM, the PEM with literal \n,
+    # or the whole PEM file base64-encoded on one line. ACCOUNT_JWT_PRIVATE_KEY_FILE (a path) is the alternative.
+    # Neither set: startup fails. No key is ever generated on the fly.
+    private-key: ${ACCOUNT_JWT_PRIVATE_KEY:}
+    private-key-file: ${ACCOUNT_JWT_PRIVATE_KEY_FILE:}
+    # The public development key (platform/account/dev/) is refused unless this is true (local compose, tests).
+    allow-dev-key: ${ACCOUNT_ALLOW_DEV_KEY:false}
+  cookie:
+    name: dw_rt
+    path: /api/acct/v1/session
+    # false only for plain-http local testing.
+    secure: ${ACCOUNT_COOKIE_SECURE:true}
+  # Origins allowed on the cookie endpoints (refresh, logout); comma-separated.
+  allowed-origins: ${ACCOUNT_ALLOWED_ORIGINS:https://daywar.net}
+  google:
+    # Empty: Google sign-in answers act008 and the login page hides the Google button.
+    client-id: ${GOOGLE_CLIENT_ID:}
+    token-info-url: https://oauth2.googleapis.com/tokeninfo
+  limits:
+    register-per-ip: ${ACCOUNT_LIMIT_REGISTER_PER_IP:5}
+    register-window: ${ACCOUNT_LIMIT_REGISTER_WINDOW:1h}
+    login-per-ip: ${ACCOUNT_LIMIT_LOGIN_PER_IP:10}
+    login-window: ${ACCOUNT_LIMIT_LOGIN_WINDOW:1m}
+    lock-after-failures: ${ACCOUNT_LOCK_AFTER_FAILURES:10}
+    lock-duration: ${ACCOUNT_LOCK_DURATION:15m}
+  client-ip:
+    # Number of trusted proxies that append to (or set) X-Forwarded-For in front of this service. 1 = take the
+    # right-most entry (edge gateway sets the header; local platform nginx appends the connecting address).
+    trusted-hops: ${ACCOUNT_TRUSTED_PROXY_HOPS:1}

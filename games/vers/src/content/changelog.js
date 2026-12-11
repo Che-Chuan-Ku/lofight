@@ -4,6 +4,14 @@
 // The page shows at most 20 lines (oldest drop first).
 export const CHANGELOG = [
   {
+    version: '19.3.6',
+    date: '2026-12-11',
+    items: [
+      '平台開放註冊了。一個帳號，之後通用站內所有遊戲。',
+      '目前它還帶不走任何東西。先佔位子，行李晚點到。'
+    ]
+  },
+  {
     version: '19.3.5',
     date: '2026-12-09',
     items: [

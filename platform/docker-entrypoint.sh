@@ -15,6 +15,14 @@ if [ -z "${VERS_UPSTREAM:-}" ]; then
 fi
 export VERS_UPSTREAM="${VERS_UPSTREAM%/}"
 
+# Upstream of the platform account service for /api/acct/. Local compose only: in production the edge gateway routes
+# /api/acct/** straight to the account container and this nginx never sees those requests, so leave it unset there.
+# Unset: /api/acct/ answers 503.
+if [ -z "${ACCOUNT_UPSTREAM:-}" ]; then
+  ACCOUNT_UPSTREAM="http://127.0.0.1:9"
+fi
+export ACCOUNT_UPSTREAM="${ACCOUNT_UPSTREAM%/}"
+
 # nginx needs an explicit resolver for variable proxy_pass. Use the container's own nameserver (Render's private
 # network DNS, Docker's 127.0.0.11 in compose); IPv6 addresses need brackets in nginx.
 ns="$(awk '/^nameserver[ \t]/ { print $2; exit }' /etc/resolv.conf 2>/dev/null || true)"
@@ -45,5 +53,24 @@ else
   rm -f "$HTML/ads.txt"
 fi
 
-echo "entrypoint: port=$PORT upstream=$VERS_UPSTREAM resolver=$RESOLVER"
+# Login page: render the template with the runtime Google client id (same rules as the game's entrypoint). Empty or
+# malformed: content="" and the page hides the Google button.
+if [ -f /usr/share/nginx/login.html.template ]; then
+  client_id="${GOOGLE_CLIENT_ID:-}"
+  case "$client_id" in
+    *[!A-Za-z0-9._-]*)
+      echo "entrypoint: GOOGLE_CLIENT_ID has unexpected characters; Google sign-in stays hidden" >&2
+      client_id=""
+      ;;
+  esac
+  sed 's|<meta name="google-client-id" content="__GOOGLE_CLIENT_ID__">|<meta name="google-client-id" content="'"$client_id"'">|' \
+    /usr/share/nginx/login.html.template > "$HTML/login.html"
+  if [ -n "$client_id" ]; then
+    echo "entrypoint: login.html rendered with GOOGLE_CLIENT_ID"
+  else
+    echo "entrypoint: login.html rendered without GOOGLE_CLIENT_ID (Google sign-in hidden)"
+  fi
+fi
+
+echo "entrypoint: port=$PORT upstream=$VERS_UPSTREAM account=$ACCOUNT_UPSTREAM resolver=$RESOLVER"
 exec /docker-entrypoint.sh "$@"

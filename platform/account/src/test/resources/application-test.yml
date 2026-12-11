@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    # Testcontainers JDBC URL: a throw-away PostgreSQL 16 per test JVM.
+    url: jdbc:tc:postgresql:16:///account
+    username: test
+    password: test
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+
+account:
+  jwt:
+    # Public development key (platform/account/dev/), path relative to the module directory where Maven runs.
+    private-key: ""
+    private-key-file: dev/dev-only-es256.pem
+    allow-dev-key: true
+  cookie:
+    secure: true
+  allowed-origins: https://daywar.net,http://localhost:8088
+  google:
+    client-id: test-client-id.apps.googleusercontent.com
