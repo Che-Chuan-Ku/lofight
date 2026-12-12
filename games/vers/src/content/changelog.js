@@ -4,6 +4,13 @@
 // The page shows at most 20 lines (oldest drop first).
 export const CHANGELOG = [
   {
+    version: '19.3.8',
+    date: '2026-12-12',
+    items: [
+      '五子棋也認同一個帳號了。線上對戰先登入，本地對弈照舊不問來歷。'
+    ]
+  },
+  {
     version: '19.3.7',
     date: '2026-12-11',
     items: [

@@ -2,6 +2,7 @@
 # the edge gateway at https://daywar.net/gomoku/ (gateway/sites/daywar.json). Publishes no host ports.
 # The app source is the separate gomoku repository, uploaded next to this file as ./src.
 #   docker compose --env-file .env up -d --build
+# Template for .env: env.example (next to this file).
 name: gomoku
 
 services:
@@ -17,7 +18,11 @@ services:
       DB_URL: jdbc:postgresql://db:5432/gomoku
       DB_USERNAME: gomoku
       DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      # SSO phase 3: gomoku accepts only DAYWAR platform sign-ins. It verifies the platform's access tokens with this
+      # PUBLIC key (same value as ACCOUNT_JWT_PUBLIC_KEY in the lofight deploy/.env; see env.example next to this file).
+      # The former JWT_SECRET (gomoku's own login) is gone.
+      ACCOUNT_JWT_PUBLIC_KEY: ${ACCOUNT_JWT_PUBLIC_KEY:?set ACCOUNT_JWT_PUBLIC_KEY in .env}
+      ACCOUNT_JWT_ISSUER: ${ACCOUNT_JWT_ISSUER:-daywar.net}
       JVM_OPTS: ${JVM_OPTS:--Xmx512m -Xms128m}
     depends_on:
       db:
