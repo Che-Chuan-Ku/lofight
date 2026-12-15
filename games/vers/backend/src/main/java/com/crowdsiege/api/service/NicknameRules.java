@@ -4,28 +4,13 @@ import java.text.Normalizer;
 import java.util.Locale;
 
 /**
- * The single nickname comparison rule shared by the rename uniqueness check and the donation matcher:
- * NFKC, strip, then lower-case (so full-width "Ｂｏｂ" equals "Bob"). Also the rule for characters a nickname may not
+ * The nickname comparison rule: NFKC, strip, then lower-case (so full-width "Ｂｏｂ" equals "Bob"). Also the rule for characters a nickname may not
  * contain, which keeps look-alike names (zero-width characters, non-breaking spaces) from dodging the comparison.
  * Since SSO phase 2 the nickname itself is owned by the platform account (validated there); this game keeps a snapshot.
  */
 public final class NicknameRules {
 
-    private static final String DEFAULT_PREFIX = "勇者";
-    private static final int DEFAULT_DIGITS = 3;
-
     private NicknameRules() {
-    }
-
-    /**
-     * True when the (already normalized) name has the shape of the platform's system default nickname: "勇者" + exactly
-     * three ASCII digits (000-999). Used by the donation matcher: a default name identifies nobody.
-     */
-    public static boolean isSystemDefaultName(String name) {
-        if (name == null || !name.startsWith(DEFAULT_PREFIX) || name.length() != DEFAULT_PREFIX.length() + DEFAULT_DIGITS) {
-            return false;
-        }
-        return name.substring(DEFAULT_PREFIX.length()).chars().allMatch(c -> c >= '0' && c <= '9');
     }
 
     public static String normalize(String value) {

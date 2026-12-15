@@ -7,10 +7,8 @@ import com.crowdsiege.api.dto.response.PlayerDetailResponse;
 import com.crowdsiege.api.model.Player;
 import com.crowdsiege.api.model.RunState;
 import com.crowdsiege.api.model.Tier;
-import com.crowdsiege.api.repository.NicknameRow;
 import com.crowdsiege.api.repository.PlayerRepository;
 import com.crowdsiege.api.repository.RunRepository;
-import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,17 +32,6 @@ public class PlayerService {
     @Transactional(readOnly = true)
     public PlayerDetailResponse getProgress(Long playerId) {
         return toResponse(getPlayer(playerId));
-    }
-
-    /**
-     * Non-voided players (other than excludeId; 0 excludes nobody) whose nickname equals the name under
-     * NicknameRules.normalize.
-     */
-    public List<NicknameRow> activePlayersNamed(Long excludeId, String nickname) {
-        String wanted = NicknameRules.normalize(nickname);
-        return playerRepository.findActiveNicknames().stream()
-                .filter(p -> !p.id().equals(excludeId) && NicknameRules.normalize(p.nickname()).equals(wanted))
-                .toList();
     }
 
     public Player getPlayer(Long playerId) {

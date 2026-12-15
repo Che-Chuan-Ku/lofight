@@ -61,7 +61,10 @@ Feature: 未登入可用範圍
     Example: 未登入可瀏覽商店，品項不可購買且不記事件
       When 瀏覽商店
       Then 操作成功
-      And 回應中的 "topup" 物件應為：
-        | requiresLogin |
-        | true          |
+      And 回應中的 "items" 應為：
+        | buffItem     | isPurchasable |
+        | ATTACK_SPEED | false         |
+        | ATTACK       | false         |
+        | CANNON       | false         |
+        | LASER        | false         |
       And 事件數應為 0

@@ -89,6 +89,9 @@ final class TestSupport {
         }
     }
 
+    record RawResp(int status, String body, String location) {
+    }
+
     static final class Api {
 
         private final HttpClient http = HttpClient.newHttpClient();
@@ -145,6 +148,26 @@ final class TestSupport {
         Resp logout(String cookie) {
             return send("POST", "/session/logout", null, "Origin", ORIGIN, "X-DW-Auth", "1",
                     "Cookie", cookie == null ? null : "dw_rt=" + cookie);
+        }
+
+        /** application/x-www-form-urlencoded POST (ECPay callbacks): no token, no cookie, no Origin. */
+        RawResp postForm(String path, Map<String, String> form) {
+            try {
+                String body = form.entrySet().stream()
+                        .map(e -> java.net.URLEncoder.encode(e.getKey(), java.nio.charset.StandardCharsets.UTF_8) + "="
+                                + java.net.URLEncoder.encode(e.getValue(), java.nio.charset.StandardCharsets.UTF_8))
+                        .collect(java.util.stream.Collectors.joining("&"));
+                HttpRequest r = HttpRequest.newBuilder(URI.create(base + path))
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+                HttpResponse<String> res = http.send(r, HttpResponse.BodyHandlers.ofString());
+                return new RawResp(res.statusCode(), res.body(), res.headers().firstValue("location").orElse(null));
+            } catch (IOException ex) {
+                throw new IllegalStateException(ex);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(ex);
+            }
         }
 
         Resp me(String accessToken) {

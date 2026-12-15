@@ -20,23 +20,16 @@ export const BANNED_WORDS = ['管理員', 'GM'];             // the platform kee
 // Rewarded ad (AMB-A1=a, backend config): 200 coins, 5 per UTC day, 60 s apart
 export const AD_REWARD = { coins: 200, dailyLimit: 5, cooldownSec: 60 };
 // 發放賽季獎勵.feature (INF-S1): coins by rank 1..5; rank 6+ gets nothing
-// Top-up packages (spec 6.3.1): NT$1 = 100 coins, the server decides amount and coins from the package id
-// User ruling 2026-11-20: sponsorship pays no coins (application.yml topup.coins-per-twd = 0).
-export const TOPUP_PACKAGES = [10, 50, 120, 200].map(n => ({ packageId: 'TWD_' + n, amountTwd: n, coins: 0 }));
-export const TOPUP_MAX_OPEN_ORDERS = 3;
-export const DONATE_URL = 'https://p.ecpay.com.tw/43C219A';   // streamer payment link of DONATE mode (public, not a secret)
-export const SPONSOR_TIER2_MIN_TWD = 200;
-export const sponsorTierOf = p => {
-  const t = (p && p.sponsoredTotalTwd) || 0;
-  return t >= SPONSOR_TIER2_MIN_TWD ? 2 : t > 0 ? 1 : 0;
-};
+// CHANGE 2026-12-15: sponsorship lives on the platform; a player's sponsorTier (0 | 1 | 2) stands for the snapshot the
+// backend takes from the platform access token (players.sponsor_tier).
+export const sponsorTierOf = p => (p && (p.sponsorTier === 1 || p.sponsorTier === 2) ? p.sponsorTier : 0);
 export const SEASON_REWARD_COINS = [1200, 800, 400, 200, 100];
 
 const iso = ms => new Date(ms).toISOString().replace('Z', '+00:00');
 
 function player(id, nickname, kind, extra) {
   return { playerId: id, nickname, playerKind: kind, isSilverUnlocked: false,
-    coins: 0, inv: { ATTACK_SPEED: 0, ATTACK: 0, CANNON: 0, LASER: 0 }, bronzeBest: 0, sponsoredTotalTwd: 0, ...extra };
+    coins: 0, inv: { ATTACK_SPEED: 0, ATTACK: 0, CANNON: 0, LASER: 0 }, bronzeBest: 0, sponsorTier: 0, ...extra };
 }
 
 export function seed() {
@@ -60,7 +53,7 @@ export function seed() {
   ];
   // account: the mock platform session ("refresh cookie" = loggedIn), see handlers/account.js
   const account = { loggedIn: true, accountId: '6f1c0e2a-0000-4000-8000-000000002001', playerId: '2001' };
-  return { seq: 2001, players, account, tokens: {}, ledger: [], runs: {}, board, fail: {}, adEnabled: true, adEvents: [], topupEnabled: true, topupOutcome: 'PAID', topupOrders: {} };
+  return { seq: 2001, players, account, tokens: {}, ledger: [], runs: {}, board, fail: {}, adEnabled: true, adEvents: [] };
 }
 
 let db = readJson(KEY, null) || seed();
@@ -136,21 +129,6 @@ export function rankBoard(boardVersion, tier) {
   }));
 }
 
-/** Mock of the ECPay side: settles one order the way ReturnURL / PaymentInfoURL would (db.topupOutcome picks the result). */
-export function simulateEcpay(orderId, outcome = db.topupOutcome) {
-  const o = db.topupOrders[orderId];
-  if (!o || o.status === 'PAID') return;
-  if (outcome === 'PAID') {
-    const p = db.players[o.playerId];
-    if (o.coins > 0) addLedger(o.playerId, { ledgerSource: 'TOPUP', coinDelta: o.coins });
-    p.sponsoredTotalTwd = (p.sponsoredTotalTwd || 0) + o.amountTwd;
-    o.status = 'PAID'; o.paidAt = now();
-  } else if (outcome === 'AWAITING_PAYMENT') {
-    o.status = 'AWAITING_PAYMENT'; o.paymentExpireAt = iso(Date.now() + 864e5);
-  } else if (outcome === 'FAILED' || outcome === 'EXPIRED') o.status = outcome;
-  persist();
-}
-
 // Test controls (dev mock only): window.__mockDb, see mocks/browser.js.
 export const controls = {
   reset() { resetDb(); },
@@ -171,23 +149,14 @@ export const controls = {
     persist();
   },
   clearBoard() { db.board = []; persist(); },
-  /** Backend top-up switch (ecpay.merchant-id set or not). */
-  setTopupEnabled(on) { db.topupEnabled = !!on; persist(); },
-  /** What the mocked ECPay page does when the player "pays": PAID | AWAITING_PAYMENT | FAILED | EXPIRED | CREATED (nothing yet). */
-  /** Shop topup mode: 'AIO' (default) or 'DONATE' (streamer link); url overrides the mock donateUrl (tests for the host allow-list). */
-  setTopupMode(mode, url) { db.topupMode = mode === 'DONATE' ? 'DONATE' : 'AIO'; db.donateUrl = url || null; persist(); },
-  setTopupOutcome(how) { db.topupOutcome = how; persist(); },
-  /** Overrides checkout.actionUrl of the next orders (tests for the ECPay-only form target); null restores the mock page. */
-  setTopupActionUrl(url) { db.topupActionUrl = url; persist(); },
-  simulateEcpay(orderId, how) { simulateEcpay(orderId, how); },
-  /** Sets the accumulated sponsor total (NT$) of a player: 0 / >0 / >=200 give sponsorTier 0 / 1 / 2 on the board. */
-  setSponsorTotal(playerId, twd) { db.players[playerId].sponsoredTotalTwd = twd; persist(); },
+  /** Sets a player's sponsor tier snapshot (0 | 1 | 2), shown as the leaderboard frame. */
+  setSponsorTier(playerId, tier) { db.players[playerId].sponsorTier = tier; persist(); },
   /** Replaces one board with n members; tierOf(i) gives the sponsorTier (0 | 1 | 2) of row i. */
   seedSponsorBoard(boardVersion, tier, n, tierOf) {
     db.board = db.board.filter(e => !(e.boardVersion === boardVersion && e.tier === tier));
     for (let i = 0; i < n; i++) {
       const id = String(7000 + i), t = tierOf(i);
-      db.players[id] = player(id, '贊助勇者' + (i + 1), 'MEMBER', { sponsoredTotalTwd: t === 2 ? 200 : t === 1 ? 10 : 0 });
+      db.players[id] = player(id, '贊助勇者' + (i + 1), 'MEMBER', { sponsorTier: t });
       db.board.push({ boardVersion, tier, playerId: id, isVictory: true, gameSeconds: 100 + i, settledAt: '2026-11-01T10:00:00+00:00', equippedBuff: null });
     }
     persist();

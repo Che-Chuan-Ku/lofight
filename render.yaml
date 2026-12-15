@@ -56,26 +56,8 @@ services:
       # Blueprint sync and wiped the dashboard value (ads.txt went 404 after the 19.1.2 render.yaml change).
       - key: ADSENSE_PUBLISHER_ID
         sync: false
-      # P2 (platform backend): ECPay top-up. Not used by the P1 gateway. (D43-D52) Merchant id / HashKey / HashIV live only in the dashboard (sync:false);
-      # an empty merchant id closes top-up. ECPAY_ENV picks payment-stage vs payment (stage | prod).
-      - key: ECPAY_MERCHANT_ID
-        sync: false
-      - key: ECPAY_HASH_KEY
-        sync: false
-      - key: ECPAY_HASH_IV
-        sync: false
-      # No default in the app: ECPAY_ENV must be set (stage | prod) or the service refuses to start.
-      - key: ECPAY_ENV
-        sync: false
-      # Must stay false on the production site: true would let the public test merchant / SimulatePaid be accepted.
-      - key: ECPAY_ALLOW_TEST_MERCHANT
-        value: "false"
-      # Streamer donate link (https://p.ecpay.com.tw/...). Set = shop uses the link and the donate webhook; AIO checkout off.
-      - key: ECPAY_DONATE_URL
-        sync: false
-      # P2 (platform backend). Origin used in ReturnURL / OrderResultURL / ClientBackURL (default https://daywar.net).
-      - key: APP_PUBLIC_BASE_URL
-        sync: false
+      # ECPay sponsorship moved to the platform account service (deploy/docker-compose.prod.yml, 2026-12-15); it is not
+      # part of this Render Blueprint.
 
   # DAYWAR ver.S (tower defence): Spring Boot 3.2 / Java 17 API that also serves the single-file Vite build
   # (games/vers/backend/Dockerfile). Reached only through the lofight gateway at /vers/ and /api/csg/v1/.
@@ -109,21 +91,6 @@ services:
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: ADSENSE_PUBLISHER_ID
-        sync: false
-      - key: ECPAY_MERCHANT_ID
-        sync: false
-      - key: ECPAY_HASH_KEY
-        sync: false
-      - key: ECPAY_HASH_IV
-        sync: false
-      - key: ECPAY_ENV
-        sync: false
-      # Must stay false on the production site: true would let the public test merchant / SimulatePaid be accepted.
-      - key: ECPAY_ALLOW_TEST_MERCHANT
-        value: "false"
-      - key: ECPAY_DONATE_URL
-        sync: false
-      - key: APP_PUBLIC_BASE_URL
         sync: false
 
 databases:

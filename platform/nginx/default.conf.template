@@ -42,6 +42,9 @@ server {
     location ~ ^/(privacy|terms|contact)\.html$ { add_header Cache-Control "public, max-age=300"; }
     # Rendered at start-up with GOOGLE_CLIENT_ID (docker-entrypoint.sh); never indexed (meta robots noindex).
     location = /login.html  { add_header Cache-Control "no-cache"; }
+    # Sponsorship page; ECPay sends the browser back here (ClientBackURL and the account service's 303 after
+    # OrderResultURL), always with ?order=<MerchantTradeNo>.
+    location = /sponsor.html { add_header Cache-Control "no-cache"; }
     location = /robots.txt  { add_header Cache-Control "public, max-age=300"; }
     location = /sitemap.xml { add_header Cache-Control "public, max-age=300"; }
     # Written by docker-entrypoint.sh only when ADSENSE_PUBLISHER_ID is valid; otherwise the file is absent -> 404.

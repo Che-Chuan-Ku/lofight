@@ -41,22 +41,19 @@ public class ShopService {
     private final BuffInventoryRepository buffInventoryRepository;
     private final PlayerEventRepository playerEventRepository;
     private final AdRewardService adRewardService;
-    private final TopupService topupService;
     private final GameProperties gameProperties;
     private final Clock clock;
 
     public ShopService(PlayerService playerService, WalletRepository walletRepository,
                        CoinLedgerEntryRepository coinLedgerEntryRepository,
                        BuffInventoryRepository buffInventoryRepository, PlayerEventRepository playerEventRepository,
-                       AdRewardService adRewardService, TopupService topupService,
-                       GameProperties gameProperties, Clock clock) {
+                       AdRewardService adRewardService, GameProperties gameProperties, Clock clock) {
         this.playerService = playerService;
         this.walletRepository = walletRepository;
         this.coinLedgerEntryRepository = coinLedgerEntryRepository;
         this.buffInventoryRepository = buffInventoryRepository;
         this.playerEventRepository = playerEventRepository;
         this.adRewardService = adRewardService;
-        this.topupService = topupService;
         this.gameProperties = gameProperties;
         this.clock = clock;
     }
@@ -67,15 +64,13 @@ public class ShopService {
         if (playerId == null) {
             // Signed out (SSO phase 2): the list is readable, buying needs a sign-in; no SHOP_VIEW event is recorded.
             SilverUnlockHint hint = SilverUnlockHint.signedOut(gameProperties.getSilverUnlockBossSeq());
-            return new ShopItemsResponse(items(false, hint), adRewardService.statusOf(null, now),
-                    topupService.statusFor(null));
+            return new ShopItemsResponse(items(false, hint), adRewardService.statusOf(null, now));
         }
         Player player = playerService.getPlayer(playerId);
         SilverUnlockHint hint = playerService.silverUnlockHint(player);
         playerEventRepository.save(new PlayerEvent(EventKind.SHOP_VIEW, playerId, player.isSilverUnlocked(), null,
                 null, now));
-        return new ShopItemsResponse(items(player.isSilverUnlocked(), hint), adRewardService.statusOf(playerId, now),
-                topupService.statusFor(player));
+        return new ShopItemsResponse(items(player.isSilverUnlocked(), hint), adRewardService.statusOf(playerId, now));
     }
 
     private List<ShopItemListResponse> items(boolean silverUnlocked, SilverUnlockHint hint) {

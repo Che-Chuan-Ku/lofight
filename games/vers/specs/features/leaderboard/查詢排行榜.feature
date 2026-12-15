@@ -220,14 +220,15 @@ Feature: 查詢排行榜
       And 回應中的 "myRank" 應為空
       And 回應中的 "neighbors" 應為空
 
-  Rule: 後置（回應）- 每列應帶贊助等級 sponsorTier（0 非贊助者、1 有成功付款、2 累計達門檻），不回傳累計金額
-    # CHANGE 2026-11-17（D48、D51，documents/ecpaydemands/spec.md §6.3.5、§6.7）：等級由 players.sponsored_total_twd 推導；門檻 ≥ 200 來自設定檔；entries、myRank、neighbors 每列皆有；累計金額屬隱私不回傳
-    # 入帳與累加的情境見 接收綠界付款通知.feature；此處以 Given 直接設定累計額驗證讀取
+  Rule: 後置（回應）- 每列應帶贊助等級 sponsorTier（0 非贊助者、1、2），取自平台權杖的贊助等級快照，不回傳任何金額
+    # CHANGE 2026-11-17（D48、D51）：每列帶 sponsorTier；entries、myRank、neighbors 每列皆有
+    # CHANGE 2026-12-15（贊助移到平台，specs/clarify/2026-12-15-sponsor-to-platform.md）：等級由平台帳號服務計算並放進存取權杖的 sponsorTier 宣告；
+    # 本遊戲在每次帶權杖呼叫時快照到 players.sponsor_tier（同暱稱快照），排行榜讀快照；權杖無此宣告或值不合法一律視為 0、不拒絕
 
-    Example: 每列依累計贊助額回傳等級，entries、myRank、neighbors 一致
-      Given 玩家 "甲" 的累計贊助額為 10
-      And 玩家 "丙" 的累計贊助額為 200
-      And 玩家 "戊" 的累計贊助額為 190
+    Example: 每列依各玩家最近一次權杖的贊助等級回傳，entries、myRank、neighbors 一致
+      Given 玩家 "甲" 曾以權杖贊助等級 1 呼叫 API
+      And 玩家 "丙" 曾以權杖贊助等級 2 呼叫 API
+      And 玩家 "戊" 曾以權杖贊助等級 1 呼叫 API
       And 目前以玩家 "丁" 的有效存取權杖操作
       When 查詢排行榜：
         | tier   | boardVersion |
@@ -241,3 +242,41 @@ Feature: 查詢排行榜
       And 排行榜 "myRank" 中玩家 "丁" 的 sponsorTier 應為 0
       And 排行榜 "neighbors" 中玩家 "戊" 的 sponsorTier 應為 1
       And 回應原文不應包含 "sponsoredTotalTwd"
+
+    Example: 帶權杖的呼叫會把快照由 0 更新為 2，排行榜隨之反映
+      Given 玩家 "丁" 的贊助等級快照應為 0
+      And 目前以玩家 "丁" 的平台權杖操作，權杖贊助等級為 2
+      When 查詢排行榜：
+        | tier   | boardVersion |
+        | BRONZE |              |
+      Then 操作成功
+      And 玩家 "丁" 的贊助等級快照應為 2
+      And 排行榜 "myRank" 中玩家 "丁" 的 sponsorTier 應為 2
+
+    Example: 權杖不含贊助等級時視為 0（不拒絕），並覆寫先前的快照
+      Given 玩家 "丙" 曾以權杖贊助等級 2 呼叫 API
+      And 目前以玩家 "丙" 的平台權杖操作，權杖不含贊助等級
+      When 查詢排行榜：
+        | tier   | boardVersion |
+        | BRONZE |              |
+      Then 操作成功
+      And 玩家 "丙" 的贊助等級快照應為 0
+      And 排行榜 "entries" 中玩家 "丙" 的 sponsorTier 應為 0
+
+    Scenario Outline: 權杖的贊助等級宣告值不合法時視為 0（不拒絕）
+      Given 玩家 "丙" 曾以權杖贊助等級 2 呼叫 API
+      And 目前以玩家 "丙" 的平台權杖操作，權杖 sponsorTier 宣告值為 '<宣告值>'
+      When 查詢排行榜：
+        | tier   | boardVersion |
+        | BRONZE |              |
+      Then 操作成功
+      And 玩家 "丙" 的贊助等級快照應為 0
+
+      Examples:
+        | 宣告值 |
+        | 3      |
+        | -1     |
+        | 1.5    |
+        | "2"    |
+        | true   |
+        | null   |

@@ -1,7 +1,7 @@
 @query
 Feature: 瀏覽商店
   銀牌商店販售單局消耗型 buff（攻速 +20%、ATK+1、砲台、雷射）；bronze 玩家可看不可用（D09）。
-  CHANGE 2026-12-11（SSO P2）：未登入也可瀏覽商店（可看不可買）：品項一律不可購買、附解鎖條件且最佳擊破王數為 0；贊助標示需先登入；
+  CHANGE 2026-12-11（SSO P2）：未登入也可瀏覽商店（可看不可買）：品項一律不可購買、附解鎖條件且最佳擊破王數為 0；
   廣告卡片顯示開放狀態與整日次數；不記瀏覽事件。帶了權杖但權杖無效仍被拒。
 
   Background:
@@ -27,9 +27,6 @@ Feature: 瀏覽商店
       And 回應中的 "adReward" 物件應為：
         | isEnabled | remainingCount | nextClaimableAt |
         | true      | 5              |                 |
-      And 回應中的 "topup" 物件應為：
-        | isEnabled | requiresLogin |
-        | true      | true          |
       And 事件數應為 0
 
     @error:401001
@@ -126,63 +123,18 @@ Feature: 瀏覽商店
         | isEnabled | remainingCount | nextClaimableAt |
         | false     |                |                 |
 
-  Rule: 後置（回應）- 應回傳贊助支持（贊助）方案與是否需先登入
-    # CHANGE 2026-11-17（D43、D44，documents/ecpaydemands/spec.md §6.3.1）：listShopItems 多回 topup；方案由伺服器設定檔決定（NT$10／50／120／200，贊助不給金幣：coinsPerTwd 0、各方案 coins 0，最低 NT$10；CHANGE 2026-11-20 綠界審查）
-    # isEnabled＝已設定綠界特店編號；未開放時 packages 為空；requiresLogin＝呼叫者未登入（CHANGE 2026-12-11（SSO P2）：已無 guest，登入即會員；DEC-1）
+  Rule: 後置（回應）- 不回傳任何贊助資訊（贊助移到平台）
+    # CHANGE 2026-12-15（specs/clarify/2026-12-15-sponsor-to-platform.md）：listShopItems 移除 topup；商店的贊助卡片一律顯示並連到平台 /sponsor.html
 
-    Example: 會員看到四個預設方案且不需登入
-      Given 系統中有以下玩家：
-        | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿會 | MEMBER     | 阿會     |          | true             | false    |
-      And 目前以玩家 "阿會" 的有效存取權杖操作
+    Example: 已登入與未登入的回應都不含 topup
+      Given 目前以玩家 "阿銀" 的有效存取權杖操作
       When 瀏覽商店
       Then 操作成功
-      And 回應中的 "topup" 物件應為：
-        | isEnabled | requiresLogin | minAmountTwd | coinsPerTwd | packages                                                                                                                                                                                                                                                       |
-        | true      | false         | 10           | 0           | [{"packageId":"TWD_10","amountTwd":10,"coins":0},{"packageId":"TWD_50","amountTwd":50,"coins":0},{"packageId":"TWD_120","amountTwd":120,"coins":0},{"packageId":"TWD_200","amountTwd":200,"coins":0}] |
-
-    Example: 未登入時標示需先登入
+      And 回應原文不應包含 "topup"
       Given 目前未攜帶存取權杖
       When 瀏覽商店
       Then 操作成功
-      And 回應中的 "topup" 物件應為：
-        | isEnabled | requiresLogin |
-        | true      | true          |
-
-    Example: 未設定綠界特店編號時標示未開放且方案為空
-      Given 綠界特店編號未設定
-      And 目前以玩家 "小明" 的有效存取權杖操作
-      When 瀏覽商店
-      Then 操作成功
-      And 回應中的 "topup" 物件應為：
-        | isEnabled | packages |
-        | false     | []       |
-
-  Rule: 後置（回應）- 設定實況主收款連結時 topup 為 DONATE 模式（回傳連結、不列方案）
-    # CHANGE 2026-11-17：ECPAY_DONATE_URL 有值＝mode DONATE、donateUrl 為該連結、packages 為空；未設定時 mode 為 AIO、donateUrl 為空
-
-    Example: DONATE 模式回傳連結且不列方案，最低金額 10
-      Given 系統中有以下玩家：
-        | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿會 | MEMBER     | 阿會     |          | true             | false    |
-      And 綠界實況主收款連結為 "https://p.ecpay.com.tw/43C219A"
-      And 目前以玩家 "阿會" 的有效存取權杖操作
-      When 瀏覽商店
-      Then 操作成功
-      And 回應中的 "topup" 物件應為：
-        | isEnabled | requiresLogin | minAmountTwd | coinsPerTwd | mode   | donateUrl                        | packages |
-        | true      | false         | 10           | 0           | DONATE | https://p.ecpay.com.tw/43C219A   | []       |
-
-    Example: 未設定連結時 mode 為 AIO 且不帶連結
-      Given 系統中有以下玩家：
-        | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
-        | 阿會 | MEMBER     | 阿會     |          | true             | false    |
-      And 目前以玩家 "阿會" 的有效存取權杖操作
-      When 瀏覽商店
-      Then 操作成功
-      And 回應中的 "topup" 物件應為：
-        | mode | donateUrl |
-        | AIO  |           |
+      And 回應原文不應包含 "topup"
 
   Rule: 後置（狀態）- 應記錄一筆商店瀏覽事件
     # 原文 D21「另記錄商店瀏覽、購買事件；事件可查」；澄清 ASM-09（2026-10-29）採 B：瀏覽時寫一筆事件（玩家、發生時間、silver 是否已解鎖），供 查詢事件統計.feature 彙總

@@ -28,7 +28,8 @@ import org.springframework.stereotype.Service;
 /**
  * Verifies platform account access tokens (JWT ES256 signed by platform/account): signature with the configured
  * public key, alg = ES256 only, exp present and not passed, iss = configured issuer, aud contains this game's
- * audience, sub = account UUID, nickname claim present. Works offline: no call to the account service.
+ * audience, sub = account UUID, nickname claim present. The optional integer sponsorTier claim (0..2) is read leniently:
+ * missing, non-integer or out of range means tier 0, never a rejection. Works offline: no call to the account service.
  */
 @Service
 public class PlatformTokenVerifier {
@@ -38,6 +39,7 @@ public class PlatformTokenVerifier {
     private static final int P256_FIELD_SIZE = 256;
     private static final long CLOCK_SKEW_SECONDS = 30;
     private static final int NICKNAME_MAX_LENGTH = 12;
+    private static final int SPONSOR_TIER_MAX = 2;
 
     private final JwtParser parser;
 
@@ -68,8 +70,8 @@ public class PlatformTokenVerifier {
                 properties.audience());
     }
 
-    /** Account behind a verified token: sub and the nickname claim. */
-    public record PlatformAccount(UUID accountId, String nickname) {
+    /** Account behind a verified token: sub, the nickname claim and the sponsor tier claim (0 when absent). */
+    public record PlatformAccount(UUID accountId, String nickname, int sponsorTier) {
     }
 
     /**
@@ -98,7 +100,19 @@ public class PlatformTokenVerifier {
         if (nickname == null || nickname.isEmpty() || nickname.codePointCount(0, nickname.length()) > NICKNAME_MAX_LENGTH) {
             throw new BusinessException(CommonErrorCode.TOKEN_INVALID);
         }
-        return new PlatformAccount(accountId, nickname);
+        return new PlatformAccount(accountId, nickname, sponsorTier(claims.get("sponsorTier")));
+    }
+
+    /**
+     * Sponsor tier claim set by the platform account service: 0 none, 1 sponsored, 2 sponsored at the higher level.
+     * Anything else (absent, not an integral number, out of 0..2) counts as 0 so an older token still works.
+     */
+    static int sponsorTier(Object raw) {
+        if (!(raw instanceof Integer || raw instanceof Long || raw instanceof Short || raw instanceof Byte)) {
+            return 0;
+        }
+        long value = ((Number) raw).longValue();
+        return value >= 0 && value <= SPONSOR_TIER_MAX ? (int) value : 0;
     }
 
     /**

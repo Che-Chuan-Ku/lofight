@@ -23,6 +23,9 @@ public enum ErrorCode {
     ACCOUNT_CONFLICT("act013", HttpStatus.CONFLICT, "這個帳號目前無法用這個方式登入"),
     NOT_FOUND("act014", HttpStatus.NOT_FOUND, "找不到資源"),
     NICKNAME_NOT_ALLOWED("act015", HttpStatus.BAD_REQUEST, "暱稱含有不允許的字詞或字元"),
+    SPONSOR_NOT_OPEN("act020", HttpStatus.FORBIDDEN, "贊助尚未開放"),
+    SPONSOR_INVALID_PLAN("act021", HttpStatus.BAD_REQUEST, "請選擇贊助方案"),
+    SPONSOR_TOO_MANY_OPEN_ORDERS("act022", HttpStatus.TOO_MANY_REQUESTS, "未完成的贊助單過多，請稍後再試"),
     INTERNAL("act099", HttpStatus.INTERNAL_SERVER_ERROR, "系統忙碌中，請稍後再試");
 
     private final String code;

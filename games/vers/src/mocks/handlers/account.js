@@ -15,7 +15,8 @@ function signedInPlayer() {
   const db = getDb();
   return db.account && db.account.loggedIn ? db.players[db.account.playerId] || null : null;
 }
-const profile = p => ({ id: getDb().account.accountId, nickname: p.nickname, loginMethods: ['password'] });
+// sponsorTier (0 | 1 | 2): the platform account's sponsor level, also carried in the real access token (CHANGE 2026-12-15).
+const profile = p => ({ id: getDb().account.accountId, nickname: p.nickname, loginMethods: ['password'], sponsorTier: p.sponsorTier || 0 });
 const session = p => ({ accessToken: issueToken(p.playerId).accessToken, tokenType: 'Bearer', expiresIn: 900, account: profile(p) });
 
 function bearerPlayer(request) {

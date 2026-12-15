@@ -22,18 +22,4 @@ class NicknameRulesTest {
         }
         assertThat(NicknameRules.hasIllegalCharacter("勇者 a b 😀 Ａ")).isFalse();
     }
-
-    @Test
-    void systemDefaultNameIsThePlatformShape() {
-        // Platform default nickname: "勇者" + String.format("%03d", 0..999) (platform/account AccountService).
-        for (int n = 0; n < 1000; n++) {
-            assertThat(NicknameRules.isSystemDefaultName("勇者" + String.format("%03d", n))).isTrue();
-        }
-        assertThat(NicknameRules.isSystemDefaultName("勇者99")).isFalse();
-        assertThat(NicknameRules.isSystemDefaultName("勇者1000")).isFalse();
-        assertThat(NicknameRules.isSystemDefaultName("勇者abc")).isFalse();
-        assertThat(NicknameRules.isSystemDefaultName("老兵512")).isFalse();
-        assertThat(NicknameRules.isSystemDefaultName(null)).isFalse();
-        assertThat(NicknameRules.isSystemDefaultName(NicknameRules.normalize("勇者５００"))).isTrue();
-    }
 }

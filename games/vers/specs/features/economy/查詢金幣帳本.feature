@@ -116,7 +116,8 @@ Feature: 查詢金幣帳本
         | AD_REWARD    | 200       | 201        | 2026-11-02T03:00:00Z |
         | BOSS_REWARD  | 1         | 1          | 2026-11-02T02:00:00Z |
 
-    Example: 儲值入帳以 TOPUP 來源列出（CHANGE 2026-11-17，D46）
+    # CHANGE 2026-12-15：贊助移到平台，本遊戲不再寫 TOPUP 帳本；舊資料仍以 TOPUP 來源列出
+    Example: 既有的舊儲值帳本仍以 TOPUP 來源列出（CHANGE 2026-11-17，D46）
       Given 系統中有以下玩家：
         | 玩家 | playerKind | nickname | deviceId | isSilverUnlocked | isVoided |
         | 阿贊 | MEMBER     | 阿贊     |          | false            | false    |

@@ -18,6 +18,7 @@ import net.daywar.account.google.GoogleTokenClient.GoogleClaims;
 import net.daywar.account.repo.AccountRepository;
 import net.daywar.account.repo.AccountRepository.Account;
 import net.daywar.account.security.TokenService;
+import net.daywar.account.sponsor.SponsorProperties;
 import net.daywar.account.web.ApiException;
 import net.daywar.account.web.ErrorCode;
 import org.slf4j.Logger;
@@ -51,12 +52,14 @@ public class AccountService {
     private final GoogleTokenClient google;
     private final AccountProperties properties;
     private final Clock clock;
+    private final SponsorProperties sponsor;
     private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(12);
     /** Compared against when the email is unknown, so both cases cost one bcrypt check. */
     private final String dummyHash;
 
     public AccountService(AccountRepository accounts, RefreshTokenService refreshTokens, TokenService tokens,
-                          AbuseGuard guard, GoogleTokenClient google, AccountProperties properties, Clock clock) {
+                          AbuseGuard guard, GoogleTokenClient google, AccountProperties properties, Clock clock,
+                          SponsorProperties sponsor) {
         this.accounts = accounts;
         this.refreshTokens = refreshTokens;
         this.tokens = tokens;
@@ -64,13 +67,17 @@ public class AccountService {
         this.google = google;
         this.properties = properties;
         this.clock = clock;
+        this.sponsor = sponsor;
         this.dummyHash = bcrypt.encode(UUID.randomUUID().toString());
     }
 
-    /** Public view of an account: never includes the email address. */
-    public record Profile(UUID id, String nickname, List<String> loginMethods) {
+    /**
+     * Public view of an account: never includes the email address. sponsorTier is the derived level (0 / 1 / 2), the
+     * same value as the access token claim; the cumulative amount is only shown by GET /sponsor.
+     */
+    public record Profile(UUID id, String nickname, List<String> loginMethods, int sponsorTier) {
 
-        static Profile of(Account a) {
+        static Profile of(Account a, int sponsorTier) {
             List<String> methods = new ArrayList<>();
             if (a.passwordHash() != null) {
                 methods.add("password");
@@ -78,7 +85,7 @@ public class AccountService {
             if (a.googleSub() != null) {
                 methods.add("google");
             }
-            return new Profile(a.id(), a.nickname(), methods);
+            return new Profile(a.id(), a.nickname(), methods, sponsorTier);
         }
     }
 
@@ -203,7 +210,7 @@ public class AccountService {
         Account account = accounts.findById(rotation.accountId())
                 .filter(Account::active)
                 .orElseThrow(() -> new ApiException(ErrorCode.SESSION_INVALID));
-        return new Session(Profile.of(account), tokens.issue(account.id(), account.nickname()), rotation.token());
+        return new Session(profileOf(account), issue(account), rotation.token());
     }
 
     public void logout(String rawRefreshToken) {
@@ -211,7 +218,7 @@ public class AccountService {
     }
 
     public Profile profile(UUID accountId) {
-        return Profile.of(activeAccount(accountId));
+        return profileOf(activeAccount(accountId));
     }
 
     @Transactional
@@ -221,7 +228,16 @@ public class AccountService {
         accounts.updateNickname(account.id(), nickname);
         Account updated = accounts.findById(account.id()).orElseThrow();
         // New access token so the nickname claim follows the change; the refresh cookie is left alone.
-        return new Session(Profile.of(updated), tokens.issue(updated.id(), updated.nickname()), null);
+        return new Session(profileOf(updated), issue(updated), null);
+    }
+
+    private Profile profileOf(Account account) {
+        return Profile.of(account, sponsor.tierOf(account.sponsoredTotalTwd()));
+    }
+
+    /** Every access token carries the tier as of its issue time: a paid order shows up at the next refresh. */
+    private TokenService.AccessToken issue(Account account) {
+        return tokens.issue(account.id(), account.nickname(), sponsor.tierOf(account.sponsoredTotalTwd()));
     }
 
     private Account activeAccount(UUID accountId) {
@@ -231,7 +247,7 @@ public class AccountService {
     }
 
     private Session openSession(Account account) {
-        return new Session(Profile.of(account), tokens.issue(account.id(), account.nickname()),
+        return new Session(profileOf(account), issue(account),
                 refreshTokens.issue(account.id()));
     }
 

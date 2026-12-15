@@ -13,14 +13,14 @@ import org.springframework.stereotype.Repository;
 public class AccountRepository {
 
     public record Account(UUID id, String email, String passwordHash, String googleSub, boolean emailVerified,
-                          String nickname, String status) {
+                          String nickname, String status, int sponsoredTotalTwd) {
 
         public boolean active() {
             return "active".equals(status);
         }
     }
 
-    private static final String COLUMNS = "id, email, password_hash, google_sub, email_verified, nickname, status";
+    private static final String COLUMNS = "id, email, password_hash, google_sub, email_verified, nickname, status, sponsored_total_twd";
 
     private static final RowMapper<Account> MAPPER = (ResultSet rs, int i) -> new Account(
             rs.getObject("id", UUID.class),
@@ -29,7 +29,8 @@ public class AccountRepository {
             rs.getString("google_sub"),
             rs.getBoolean("email_verified"),
             rs.getString("nickname"),
-            rs.getString("status"));
+            rs.getString("status"),
+            rs.getInt("sponsored_total_twd"));
 
     private final JdbcTemplate jdbc;
 

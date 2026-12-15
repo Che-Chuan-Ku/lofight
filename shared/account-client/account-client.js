@@ -16,8 +16,13 @@
 //   getState() -> { loggedIn, account }
 //   onChange(fn) -> unsubscribe; fn(state) runs on every sign-in, sign-out and profile change
 //   updateNickname(nickname) -> Promise<account>
+//   getSponsorStatus() -> Promise<{ enabled, plans: [{ id, amountTwd }], me: null | { totalTwd, sponsorTier } }>
+//   createSponsorOrder(planId) -> Promise<{ orderNo, planId, amountTwd, status, checkout: { action, method, fields } }>
+//   getSponsorOrder(orderNo) -> Promise<{ orderNo, planId, amountTwd, status, paymentExpireAt, paidAt, totalTwd, sponsorTier }>
 //   describeError(error) -> player-facing message (Traditional Chinese)
-// account = { id, nickname, loginMethods: ['password' | 'google'] }. No email address is ever exposed.
+// account = { id, nickname, loginMethods: ['password' | 'google'], sponsorTier: 0 | 1 | 2 }. No email address is ever
+// exposed. sponsorTier is the same value as the access token claim "sponsorTier"; it follows a paid sponsorship at the
+// next token renewal (call refresh() to pick it up at once).
 
 const BASE = '/api/acct/v1';
 const RENEW_BEFORE_MS = 60 * 1000;
@@ -49,7 +54,10 @@ if (channel) {
 }
 
 function snapshot() {
-  return { loggedIn: !!account, account: account ? { ...account, loginMethods: [...account.loginMethods] } : null };
+  if (!account) return { loggedIn: false, account: null };
+  // A profile without the field (older server) counts as tier 0.
+  const tier = [0, 1, 2].includes(account.sponsorTier) ? account.sponsorTier : 0;
+  return { loggedIn: true, account: { ...account, loginMethods: [...account.loginMethods], sponsorTier: tier } };
 }
 
 function emit() {
@@ -202,6 +210,33 @@ export async function updateNickname(nickname) {
   return snapshot().account;
 }
 
+// Bearer call that renews the token once when the server rejects it (e.g. clock skew). optional: send no token when
+// signed out instead of failing (public endpoints).
+async function authed(method, path, { body, optional } = {}) {
+  let token = await getAccessToken();
+  if (!token && !optional) throw new AccountError(401, 'act011');
+  try {
+    return await call(method, path, { body, token });
+  } catch (err) {
+    if (err.status !== 401 || !token) throw err;
+    if (!(await renew())) throw err;
+    token = accessToken;
+    return call(method, path, { body, token });
+  }
+}
+
+export function getSponsorStatus() {
+  return authed('GET', '/sponsor', { optional: true });
+}
+
+export function createSponsorOrder(planId) {
+  return authed('POST', '/sponsor/orders', { body: { planId } });
+}
+
+export function getSponsorOrder(orderNo) {
+  return authed('GET', '/sponsor/orders/' + encodeURIComponent(orderNo));
+}
+
 const MESSAGES = {
   network: '連線出了點問題，請稍後再試。',
   act001: 'Email 格式不正確，請檢查後再試。',
@@ -216,7 +251,11 @@ const MESSAGES = {
   act010: '登入已失效，請重新登入。',
   act011: '登入已失效，請重新登入。',
   act013: '這個帳號目前無法用這個方式登入，請透過聯絡我們處理。',
-  act015: '暱稱含有不能使用的字或符號，換一個吧。'
+  act015: '暱稱含有不能使用的字或符號，換一個吧。',
+  act014: '找不到這筆贊助紀錄。',
+  act020: '贊助目前尚未開放。',
+  act021: '請選擇一個贊助方案。',
+  act022: '還有未完成的贊助，請稍後再試。'
 };
 
 export function describeError(err) {

@@ -8,6 +8,7 @@ import com.crowdsiege.api.steps.helpers.ScenarioContextHelper;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.cucumber.java.en.Then;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 public class LeaderboardSponsorThenSteps {
 
@@ -19,6 +20,16 @@ public class LeaderboardSponsorThenSteps {
 
     @Autowired
     private ScenarioContextHelper contextHelper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Then("玩家 {string} 的贊助等級快照應為 {int}")
+    public void 玩家的贊助等級快照應為(String playerName, int tier) {
+        Integer actual = jdbcTemplate.queryForObject("SELECT sponsor_tier FROM players WHERE id = ?", Integer.class,
+                contextHelper.getPlayerId(playerName));
+        assertThat(actual).as("玩家 %s sponsor_tier", playerName).isEqualTo(tier);
+    }
 
     @Then("排行榜 {string} 中玩家 {string} 的 sponsorTier 應為 {int}")
     public void 排行榜中玩家的sponsorTier應為(String field, String playerName, int tier) {

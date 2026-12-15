@@ -1,27 +1,24 @@
 // 商店頁 (specs/ui/商店頁.md; prototype shop()). Items + prices from listShopItems, owned counts from
 // listMyBuffInventories, chip from getMyWallet. SPEC-01: api.yml returns no "約 N 次通關" value, so it is not shown.
 // The rewarded-ad card (D33-D35) sits on top and takes listShopItems.adReward; no other call is made for it.
-// D43: AD_REWARD_CARD_ENABLED=false (src/config.js) swaps it for the 贊助 card (listShopItems.topup).
-// SSO phase 2: signed out the list is readable (listShopItems only); buying, ads and 贊助 lead to the sign-in page.
+// D43: AD_REWARD_CARD_ENABLED=false (src/config.js) swaps it for the 贊助 card, a link to the platform's sponsor page.
+// SSO phase 2: signed out the list is readable (listShopItems only); buying and ads lead to the sign-in page.
 import { useEffect, useState } from 'react';
 import { PageHeader, CoinChip, RetryBox, Skeletons, PrimaryButton, LoginBanner } from '../components/ui/Common.jsx';
 import { PixelCoin, BuffIcon } from '../components/ui/Icons.jsx';
 import AdRewardCard from '../components/ui/AdRewardCard.jsx';
 import SponsorCard from '../components/ui/SponsorCard.jsx';
-import TopupResult from '../components/ui/TopupResult.jsx';
 import { listShopItems, listMyBuffInventories, getMyWallet, purchaseShopItem } from '../lib/api/index.js';
 import { BUFFS, lockLine, NETWORK_MSG, EXTRA_LOCKED_MSG, LOGIN_PROMPT } from '../lib/labels.js';
 import { AD_REWARD_CARD_ENABLED } from '../config.js';
 import { adRewardCardOn } from '../lib/env.js';
-import { getPendingTopup } from '../lib/topup.js';
 
-export default function ShopPage({ onBack, coins, onCoins, banner, signedIn, onBuyIntercept, onLoginPrompt, onSponsorLogin, nickname, returnTopupId, topupFromBack = true, onBannerLogin, onBannerClose }) {
-  const [st, setSt] = useState({ status: 'loading', items: [], inv: {}, adReward: null, topup: null });
+export default function ShopPage({ onBack, coins, onCoins, banner, signedIn, onBuyIntercept, onLoginPrompt, onBannerLogin, onBannerClose }) {
+  const [st, setSt] = useState({ status: 'loading', items: [], inv: {}, adReward: null });
   const [n, setN] = useState(0);
   const [msg, setMsg] = useState({});        // buffItem -> ok | short | locked | net
   const [busy, setBusy] = useState(null);
   const [pop, setPop] = useState(null);
-  const [topupOrder] = useState(() => returnTopupId || getPendingTopup());   // D49: confirm the order the player just came back from (kept after the pending marker is cleared)
 
   useEffect(() => {
     let live = true;
@@ -31,23 +28,11 @@ export default function ShopPage({ onBack, coins, onCoins, banner, signedIn, onB
     Promise.all([listShopItems(), ...mine]).then(([shop, inv, w]) => {
       if (!live) return;
       if (w) onCoins(w.coins);
-      setSt({ status: 'ok', items: shop.items, adReward: shop.adReward, topup: shop.topup, inv: Object.fromEntries(inv.items.map(i => [i.buffItem, i.quantity])) });
+      setSt({ status: 'ok', items: shop.items, adReward: shop.adReward, inv: Object.fromEntries(inv.items.map(i => [i.buffItem, i.quantity])) });
     }, () => { if (live) setSt(s => ({ ...s, status: 'error' })); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, signedIn]);
-
-  // DONATE mode: the payment happens in another tab, so refresh the wallet coins whenever the player comes back.
-  const donateMode = st.status === 'ok' && !!st.topup && st.topup.isEnabled && st.topup.mode === 'DONATE';
-  useEffect(() => {
-    if (!donateMode) return undefined;
-    let live = true;
-    const refresh = () => { if (document.visibilityState === 'hidden') return; getMyWallet().then(w => { if (live) onCoins(w.coins); }, () => {}); };
-    document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('focus', refresh);
-    return () => { live = false; document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [donateMode]);
 
   useEffect(() => {
     const k = Object.keys(msg).find(b => msg[b] === 'ok');
@@ -117,9 +102,7 @@ export default function ShopPage({ onBack, coins, onCoins, banner, signedIn, onB
       <main className="content scroll" style={{ paddingTop: 'var(--space-3)' }} aria-busy={st.status === 'loading' ? 'true' : undefined}>
         {st.status === 'ok' && (adRewardCardOn() && st.adReward
           ? <AdRewardCard status={st.adReward} onCoins={onCoins} signedIn={signedIn} onLoginRequired={() => onLoginPrompt(LOGIN_PROMPT.ad)} />
-          : !AD_REWARD_CARD_ENABLED && st.topup && st.topup.isEnabled
-            ? <SponsorCard topup={st.topup} guest={st.topup.requiresLogin} nickname={nickname} onLoginRequired={onSponsorLogin} /> : null)}
-        {topupOrder && <TopupResult orderId={topupOrder} onCoins={onCoins} fromBack={!returnTopupId || topupFromBack} />}
+          : !AD_REWARD_CARD_ENABLED ? <SponsorCard /> : null)}
         {st.status === 'ok' && locked && signedIn && (
           <p id="lockline" className="msg warn"><span className="lock" aria-hidden="true" style={{ margin: '6px 6px 0 0' }} />{lockLine(locked.silverUnlockBossSeq, locked.bronzeBestBossesKilled)}</p>
         )}

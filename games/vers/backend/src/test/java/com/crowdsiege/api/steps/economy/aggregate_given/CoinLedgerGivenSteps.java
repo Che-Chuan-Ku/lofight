@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 public class CoinLedgerGivenSteps {
 
@@ -22,11 +23,18 @@ public class CoinLedgerGivenSteps {
     @Autowired
     private ScenarioContextHelper contextHelper;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Given("玩家 {string} 有以下金幣帳本：")
     public void 玩家有以下金幣帳本(String playerName, DataTable dataTable) {
         Long playerId = contextHelper.getPlayerId(playerName);
         for (Map<String, String> row : dataTable.asMaps()) {
-            coinLedgerEntryRepository.save(toEntry(playerId, row));
+            if (LedgerSource.valueOf(row.get("ledgerSource")) == LedgerSource.TOPUP) {
+                insertLegacyTopup(playerId, row);
+            } else {
+                coinLedgerEntryRepository.save(toEntry(playerId, row));
+            }
         }
     }
 
@@ -58,7 +66,20 @@ public class CoinLedgerGivenSteps {
             case SEASON_REWARD -> CoinLedgerEntry.seasonReward(playerId, row.get("seasonBoardVersion"),
                     Tier.valueOf(row.get("seasonTier")), Integer.parseInt(row.get("seasonRank")), coinDelta,
                     coinsAfter, occurredAt);
-            case TOPUP -> CoinLedgerEntry.topup(playerId, null, coinDelta, coinsAfter, occurredAt);
+            case TOPUP -> throw new IllegalStateException("TOPUP rows are inserted by insertLegacyTopup");
         };
+    }
+
+    /**
+     * Legacy TOPUP row (ECPay top-up retired 2026-12-15; the application no longer writes them, old rows still list).
+     */
+    private void insertLegacyTopup(Long playerId, Map<String, String> row) {
+        // timestamp(3) columns hold UTC (application.yml hibernate.jdbc.time_zone).
+        java.time.LocalDateTime at = java.time.LocalDateTime.ofInstant(CellValues.instant(row.get("occurredAt")),
+                java.time.ZoneOffset.UTC);
+        jdbcTemplate.update("INSERT INTO coin_ledger_entries (player_id, ledger_source, coin_delta, coins_after, "
+                        + "created_at, updated_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                playerId, LedgerSource.TOPUP.getCode(), Integer.parseInt(row.get("coinDelta")),
+                Integer.parseInt(row.get("coinsAfter")), at, at, playerId);
     }
 }

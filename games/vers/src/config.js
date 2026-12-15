@@ -5,5 +5,8 @@ export const NAME_MAX = 12;
 // Flip to true to bring the ad card back; AdRewardCard and lib/ads.js are kept as they are.
 export const AD_REWARD_CARD_ENABLED = false;
 
+// CHANGE 2026-12-15: sponsorship moved to the platform (account service page at the site root).
+export const SPONSOR_URL = '/sponsor.html';
+
 // D36: creator's Linktree (home top-right mark, privacy page contact)
 export const LINKTREE_URL = 'https://linktr.ee/chechuan.ku';

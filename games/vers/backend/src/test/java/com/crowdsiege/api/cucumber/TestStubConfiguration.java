@@ -5,7 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
 /**
- * Replaces gateways (clock, ECPay gateway) with scenario-controlled stubs.
+ * Replaces gateways (clock) with scenario-controlled stubs.
  */
 @TestConfiguration
 public class TestStubConfiguration {
@@ -14,11 +14,5 @@ public class TestStubConfiguration {
     @Primary
     public MutableClock mutableClock() {
         return new MutableClock();
-    }
-
-    @Bean
-    @Primary
-    public StubEcpayGateway stubEcpayGateway(com.crowdsiege.api.config.EcpayProperties ecpayProperties) {
-        return new StubEcpayGateway(ecpayProperties);
     }
 }

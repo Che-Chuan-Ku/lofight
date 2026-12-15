@@ -1,24 +1,18 @@
 // Shop tag handlers (browse, purchase).
 import { route, ok, fail, authenticate } from './util.js';
-import { persist, addLedger, adRewardStatus, TOPUP_PACKAGES, DONATE_URL, getDb, SHOP_PRICES, BUFF_ORDER, SILVER_UNLOCK_BOSS_SEQ } from '../db.js';
+import { persist, addLedger, adRewardStatus, getDb, SHOP_PRICES, BUFF_ORDER, SILVER_UNLOCK_BOSS_SEQ } from '../db.js';
 
 export const shopHandlers = [
   route('listShopItems', ({ request }) => {
-    // optional auth (SSO phase 2): signed out = readable, nothing purchasable, topup.requiresLogin
+    // optional auth (SSO phase 2): signed out = readable, nothing purchasable
     const auth = authenticate(request, { optional: true });
     if (auth.error) return auth.error;
     const p = auth.player || { playerId: null, isSilverUnlocked: false, bronzeBest: 0, signedOut: true };
-    const login = !!p.signedOut;
     return ok({ items: BUFF_ORDER.map(b => ({
       shopItemId: b, buffItem: b, price: SHOP_PRICES[b], isPurchasable: p.isSilverUnlocked,
       silverUnlockBossSeq: p.isSilverUnlocked ? null : SILVER_UNLOCK_BOSS_SEQ,
       bronzeBestBossesKilled: p.isSilverUnlocked ? null : p.bronzeBest
-    })), adReward: adRewardStatus(p.playerId),
-      topup: getDb().topupEnabled === false
-        ? { isEnabled: false, requiresLogin: login, minAmountTwd: 10, coinsPerTwd: 0, packages: [], mode: 'AIO', donateUrl: null }
-        : getDb().topupMode === 'DONATE'
-          ? { isEnabled: true, requiresLogin: login, minAmountTwd: 10, coinsPerTwd: 0, packages: [], mode: 'DONATE', donateUrl: getDb().donateUrl || DONATE_URL }
-          : { isEnabled: true, requiresLogin: login, minAmountTwd: 10, coinsPerTwd: 0, packages: TOPUP_PACKAGES, mode: 'AIO', donateUrl: null } });
+    })), adReward: adRewardStatus(p.playerId) });
   }),
 
   route('purchaseShopItem', ({ request, params }) => {

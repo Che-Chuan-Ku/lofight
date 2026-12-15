@@ -50,14 +50,12 @@ public class Player extends AuditedEntity {
     private Long mergedIntoPlayerId;
 
     /**
-     * Read-only for the ORM (updatable = false): a Player entity saved by rename / guest merge must never write a stale
-     * total back. The only writer is PlayerRepository.addSponsorship (atomic UPDATE).
+     * Snapshot of the platform token's sponsorTier claim (0 none, 1, 2), shown as the leaderboard frame. Read-only for the
+     * ORM (insertable / updatable = false): a saved Player entity must never write a stale tier back. The only writer
+     * is PlayerAccountService (plain SQL INSERT / UPDATE on every authenticated call).
      */
-    @Column(name = "sponsored_total_twd", nullable = false, updatable = false)
-    private int sponsoredTotalTwd;
-
-    @Column(name = "first_sponsored_at", updatable = false)
-    private Instant firstSponsoredAt;
+    @Column(name = "sponsor_tier", nullable = false, insertable = false, updatable = false)
+    private short sponsorTier;
 
     protected Player() {
     }
@@ -126,11 +124,7 @@ public class Player extends AuditedEntity {
         return mergedIntoPlayerId;
     }
 
-    public int getSponsoredTotalTwd() {
-        return sponsoredTotalTwd;
-    }
-
-    public Instant getFirstSponsoredAt() {
-        return firstSponsoredAt;
+    public int getSponsorTier() {
+        return sponsorTier;
     }
 }

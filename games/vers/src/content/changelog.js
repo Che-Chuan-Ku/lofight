@@ -4,6 +4,14 @@
 // The page shows at most 20 lines (oldest drop first).
 export const CHANGELOG = [
   {
+    version: '19.3.9',
+    date: '2026-12-15',
+    items: [
+      '贊助搬到平台了。名框跟著帳號走，換哪款遊戲都認得你。',
+      '五子棋的排行榜也開始掛名框。'
+    ]
+  },
+  {
     version: '19.3.8',
     date: '2026-12-12',
     items: [

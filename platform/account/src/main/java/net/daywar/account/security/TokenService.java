@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Issues and verifies access tokens: JWT, ES256, header kid, sub = account UUID, iss / aud from configuration,
- * optional nickname claim. Never carries an email address.
+ * nickname claim and the integer sponsorTier claim (0 / 1 / 2). Never carries an email address.
  */
 @Service
 public class TokenService {
@@ -56,7 +56,8 @@ public class TokenService {
     public record AccessToken(String token, long expiresInSeconds) {
     }
 
-    public AccessToken issue(UUID accountId, String nickname) {
+    /** sponsorTier: 0 none, 1 any paid sponsorship, 2 cumulative total at or above the tier-2 threshold. */
+    public AccessToken issue(UUID accountId, String nickname, int sponsorTier) {
         Instant now = clock.instant();
         Instant expires = now.plus(properties.accessTokenTtl());
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
@@ -68,6 +69,7 @@ public class TokenService {
                 .expirationTime(Date.from(expires))
                 .jwtID(UUID.randomUUID().toString())
                 .claim("nickname", nickname)
+                .claim("sponsorTier", sponsorTier)
                 .build();
         JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.ES256)
                 .type(JOSEObjectType.JWT)

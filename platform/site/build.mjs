@@ -1,4 +1,5 @@
-// Platform static site: game picker (index.html) + privacy / terms / contact + login (login.html) + robots.txt / sitemap.xml.
+// Platform static site: game picker (index.html) + privacy / terms / contact + login (login.html) + sponsor (sponsor.html)
+// + robots.txt / sitemap.xml.
 // Zero dependencies. Writes ../dist/ (platform/dist locally, /build/dist in the Docker build).
 // Chrome (header, footer, page and card styles, theme) is the shared single source in shared/site-chrome/, the same
 // files games/vers uses; the Docker build copies that folder next to platform/ (platform/Dockerfile).
@@ -33,7 +34,8 @@ const pinClient = t => t.replace("from './account-client.js';", "from './account
 const SCRIPTS = {
   'account-client.js': ACCOUNT_CLIENT_SRC,
   'account-ui.js': pinClient(readFileSync(here('./account-ui.js'), 'utf8')),
-  'login.js': pinClient(readFileSync(here('./login.js'), 'utf8'))
+  'login.js': pinClient(readFileSync(here('./login.js'), 'utf8')),
+  'sponsor.js': pinClient(readFileSync(here('./sponsor.js'), 'utf8'))
 };
 const scriptTag = name => '<script type="module" src="' + ASSETS + name + '?v=' + shortHash(SCRIPTS[name]) + '"></script>';
 
@@ -42,10 +44,12 @@ const scriptTag = name => '<script type="module" src="' + ASSETS + name + '?v=' 
 const FOOTER = [
   { file: 'privacy.html', label: '隱私權政策' },
   { file: 'terms.html', label: '服務條款' },
-  { file: 'contact.html', label: '聯絡我們' }
+  { file: 'contact.html', label: '聯絡我們' },
+  // Sponsorship (moved here from DAYWAR ver.S, 2026-12-15): a quiet footer link on every page.
+  { file: 'sponsor.html', label: '贊助' }
 ];
 // login.html is deliberately absent (noindex).
-const SITEMAP = ['', 'privacy.html', 'terms.html', 'contact.html'];
+const SITEMAP = ['', 'privacy.html', 'terms.html', 'contact.html', 'sponsor.html'];
 
 // Card shape: { id, name, description, media, href }. Each card's colours live in theme-platform.css
 // (.sc-game-card--<id>); media is an <img> or CSS art. Unreleased games are not listed: one strip says more are coming.
@@ -209,6 +213,43 @@ function loginBody() {
 </section>`;
 }
 
+// Home page entry: one quiet strip under the game list (no ad on the platform pages; never tied to ads in a game).
+const SPONSOR_HOME = '<section class="pf-sp-home" aria-label="贊助">\n<p>喜歡這裡的遊戲，可以贊助作者。</p>\n'
+  + '<a class="sc-btn sc-btn--ghost" href="/sponsor.html">贊助</a>\n</section>';
+
+// Sponsor page. Static HTML: every state's panel, all hidden except the loading line; sponsor.js picks one.
+// Signed out -> sign-in link that returns here; closed (no merchant id) -> "not open"; signed in -> name preview and
+// plans; ?order= -> the order's result in the status line. No email, no amounts beyond the plans themselves.
+function sponsorBody() {
+  return `<div class="pf-sp" data-sp>
+<p class="pf-sp-result" data-sp-result role="status" aria-live="polite"></p>
+<section class="pf-sp-panel" data-sp-loading><p>載入中…</p><noscript><p>這個頁面需要開啟 JavaScript。</p></noscript></section>
+<section class="pf-sp-panel" data-sp-off hidden>
+<h2>贊助目前尚未開放</h2>
+<p>開放後會在這裡公布，謝謝你的心意。</p>
+</section>
+<section class="pf-sp-panel" data-sp-signed-out hidden>
+<h2><img class="pf-sp-icon" src="${ASSETS}icon-sponsor-1x.png" srcset="${ASSETS}icon-sponsor-2x.png 2x" width="32" height="32" alt="">登入後就能贊助</h2>
+<p>贊助會記在你的帳號上，排行榜的名字會掛上名框。</p>
+<a class="sc-btn sc-btn--primary" href="/login.html?next=%2Fsponsor.html">登入</a>
+</section>
+<section class="pf-sp-panel" data-sp-me hidden aria-labelledby="sp-me-title">
+<h2 id="sp-me-title">你在排行榜上的名字</h2>
+<div class="pf-sp-preview"><span class="pf-sp-frame" data-sp-frame data-tier="0"><span class="pf-sp-name" data-sp-name></span></span><span class="sc-sr-only" data-sp-frame-sr></span></div>
+<p data-sp-frame-text></p>
+</section>
+<section class="pf-sp-panel" data-sp-plans hidden aria-labelledby="sp-plans-title">
+<h2 id="sp-plans-title"><img class="pf-sp-icon" src="${ASSETS}icon-sponsor-1x.png" srcset="${ASSETS}icon-sponsor-2x.png 2x" width="32" height="32" alt="">選一個方案，請作者吃點東西</h2>
+<form id="sp-form" novalidate>
+<fieldset class="pf-sp-plans"><legend>贊助方案</legend><div data-sp-plan-list style="display:contents"></div></fieldset>
+<p class="field-error pf-form-error" id="sp-form-err" role="alert"></p>
+<button class="sc-btn sc-btn--primary sc-btn--block" id="sp-submit" type="submit">前往綠界付款</button>
+<p class="pf-sp-note">將開啟綠界（ECPay）付款頁面。贊助不會換成遊戲裡的金幣或道具。</p>
+</form>
+</section>
+</div>`;
+}
+
 const updated = d => '\n<p class="sc-meta sc-section">最後更新：<time datetime="' + esc(d) + '">' + esc(d) + '</time></p>';
 
 const out = {
@@ -216,7 +257,7 @@ const out = {
     file: '', title: '遊戲', fullTitle: 'DAYWAR｜網頁小遊戲',
     description: 'DAYWAR 是個人創作的網頁遊戲站，打開瀏覽器就能玩。目前可玩：塔防遊戲 DAYWAR ver.S。',
     lead: '同一個站裡可以玩的遊戲。新的會列在這裡。',
-    body: gamesBody(), head: STAGE_JS
+    body: gamesBody() + '\n' + SPONSOR_HOME, head: STAGE_JS
   }),
   'privacy.html': page({
     file: 'privacy.html', title: PRIVACY.title, description: PRIVACY.description,
@@ -233,6 +274,11 @@ const out = {
     lead: '一個帳號，通用站內所有遊戲。', body: loginBody(), account: false, script: 'login.js',
     head: '<meta name="robots" content="noindex">\n<meta name="google-client-id" content="__GOOGLE_CLIENT_ID__">'
   }),
+  'sponsor.html': page({
+    file: 'sponsor.html', title: '贊助', description: '贊助 DAYWAR 的作者。',
+    lead: '贊助會記在你的帳號上，站內每款遊戲的排行榜都看得到你的名框。', body: sponsorBody(), script: 'sponsor.js',
+    head: scriptTag('account-ui.js')
+  }),
   'robots.txt': 'User-agent: *\nAllow: /\n\nSitemap: ' + SITE_URL + '/sitemap.xml\nSitemap: ' + SITE_URL + '/vers/sitemap.xml\n',
   'sitemap.xml': '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + SITEMAP.map(f => '  <url><loc>' + esc(SITE_URL + '/' + f) + '</loc></url>').join('\n')
@@ -242,7 +288,9 @@ const out = {
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist + 'assets/platform', { recursive: true });
 for (const [name, text] of Object.entries(out)) writeFileSync(dist + name, text);
-for (const f of ['logo-sprite.png', 'game-card-daywar.png', 'game-thumb-daywar.png', 'game-thumb-gomoku.png']) copyFileSync(fileURLToPath(here('./assets/' + f)), dist + 'assets/platform/' + f);
+for (const f of ['logo-sprite.png', 'game-card-daywar.png', 'game-thumb-daywar.png', 'game-thumb-gomoku.png',
+  'icon-sponsor-1x.png', 'icon-sponsor-2x.png', 'sponsor-frame-9slice-1x.png', 'sponsor-frame-9slice-2x.png',
+  't2-fx-sheet-1x.png', 't2-fx-sheet-2x.png']) copyFileSync(fileURLToPath(here('./assets/' + f)), dist + 'assets/platform/' + f);
 for (const [name, text] of Object.entries(SCRIPTS)) writeFileSync(dist + 'assets/platform/' + name, text);
 
 // Build-time assertions: the picker must link every playable game and the legal pages must keep their copy.
@@ -253,12 +301,12 @@ if ((idx.match(/class="sc-soon-strip">/g) || []).length !== 1 || !idx.includes('
 if (/即將推出|disabled/.test(idx)) throw new Error('index.html must not show a placeholder card or a disabled button');
 // Account UI. Home and the three legal / contact pages: the header carries exactly the low-key login link to
 // /login.html (the chip is built by account-ui.js), and no page other than login.html has a form or a field.
-for (const f of ['index.html', 'privacy.html', 'terms.html', 'contact.html']) {
+for (const f of ['index.html', 'privacy.html', 'terms.html', 'contact.html', 'sponsor.html']) {
   const html = out[f];
   const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
   if (!header.includes(ACCOUNT_SLOT)) throw new Error(f + ' header must carry the account slot with the login link');
   if ((header.match(/登入/g) || []).length !== 1 || /<button|<input|<form/.test(header)) throw new Error(f + ' header: only the login link, no buttons or fields');
-  if (/<input|<form/.test(html)) throw new Error(f + ' must not carry a form or a field');
+  if (f !== 'sponsor.html' && /<input|<form/.test(html)) throw new Error(f + ' must not carry a form or a field');
   if (!html.includes(scriptTag('account-ui.js'))) throw new Error(f + ' must load account-ui.js');
 }
 // Login page: one form, the approved copy, no password-reset flow, no guest option, never indexed, Google id injected
@@ -277,24 +325,47 @@ for (const f of ['index.html', 'privacy.html', 'terms.html', 'contact.html']) {
   if (/忘記密碼？|重設密碼|訪客|guest/i.test(html)) throw new Error('login.html must not offer password reset or a guest option');
   if (out['sitemap.xml'].includes('login.html')) throw new Error('sitemap.xml must not list login.html');
 }
-// Player-facing copy rules (CLAUDE.md): no tier adjectives, no ad-nudging words.
+// Player-facing copy rules (CLAUDE.md, ECPay ruling D52): no tier adjectives, no ad-nudging words, and sponsorship is
+// never called buying / top-up / exchange / points. 贊助 itself may appear only on the sponsor page and its script, in
+// the footer link, the home-page strip and the shared client's messages; nowhere near ad code.
+const SPONSOR_OK = new Set(['sponsor.html', 'sponsor.js', 'account-client.js', 'terms.html', 'privacy.html', 'contact.html']);
+const FOOTER_SPONSOR = '<a href="/sponsor.html">贊助</a>';
 for (const [f, text] of Object.entries({ ...out, ...SCRIPTS })) {
   if (!/\.(html|js)$/.test(f)) continue;
-  const m = text.match(/經典|特殊|基本|進階|普通|困難|贊助|支持我們/);
+  const m = text.match(/經典|特殊|基本|進階|普通|困難|支持我們/);
   if (m) throw new Error(f + ' contains the forbidden word ' + m[0]);
+  // In-game coins may be "bought" in the shop (terms); sponsorship copy never uses these words.
+  const sp = (f === 'sponsor.html' || f === 'sponsor.js' ? text : SPONSOR_HOME).match(/購買|儲值|兌換|點數/);
+  if (sp) throw new Error(f + ' sponsorship copy contains ' + sp[0]);
+  if (SPONSOR_OK.has(f)) continue;
+  const rest = text.split(FOOTER_SPONSOR).join('').split(SPONSOR_HOME).join('');
+  if (/贊助/.test(rest)) throw new Error(f + ' mentions 贊助 outside the sponsor page, footer link and home strip');
+}
+for (const [f, text] of Object.entries(out)) {
+  if (/贊助/.test(text) && /adsbygoogle|pagead|adBreak/.test(text)) throw new Error(f + ' puts 贊助 next to ad code');
+}
+// Sponsor page: no ECPay key material and no form fields of its own beyond the plan picker; home links to it.
+{
+  const html = out['sponsor.html'] + SCRIPTS['sponsor.js'];
+  if (/pwFHCqoQZGmho4w6|EkRm7iFT261dpevs|HashKey|HashIV/i.test(html)) throw new Error('sponsor page must not carry ECPay key material');
+  if (/@[a-z0-9-]+\.[a-z]/i.test(out['sponsor.html'].replace(/https?:\/\/[^"']+/g, ''))) throw new Error('sponsor.html must not show an email address');
+  for (const s of ['href="/login.html?next=%2Fsponsor.html"', 'data-sp-off', 'data-sp-signed-out', 'data-sp-plans', 'data-sp-result', 'role="status"']) {
+    if (!out['sponsor.html'].includes(s)) throw new Error('sponsor.html missing ' + s);
+  }
+  if (!idx.includes('href="/sponsor.html"')) throw new Error('index.html must link to the sponsor page');
 }
 // Access tokens stay in memory: no script may touch web storage.
 const stripComments = t => t.replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 for (const [f, text] of Object.entries(SCRIPTS)) if (/localStorage|sessionStorage|indexedDB|document\.cookie/.test(stripComments(text))) throw new Error(f + ' must not use web storage');
 // Shared chrome on every page: wordmark -> /, exactly one <h1>, the three legal / contact links in the footer.
-for (const f of ['index.html', 'privacy.html', 'terms.html', 'contact.html', 'login.html']) {
+for (const f of ['index.html', 'privacy.html', 'terms.html', 'contact.html', 'login.html', 'sponsor.html']) {
   const html = out[f];
   if (!html.includes('class="sc-brandmark" href="/"')) throw new Error(f + ' wordmark must link to /');
   if ((html.match(/<h1[\s>]/g) || []).length !== 1) throw new Error(f + ' should have exactly one <h1>');
   for (const p of FOOTER) if (!html.includes('href="/' + p.file + '"')) throw new Error(f + ' footer missing ' + p.file);
 }
 if (!idx.includes("location.replace('/vers/#stage')")) throw new Error('index.html missing the #stage redirect');
-for (const f of ['privacy.html', 'terms.html', 'contact.html', 'login.html']) if (/adsbygoogle|pagead|DayWar/.test(out[f])) throw new Error(f + ' has ad code or an old brand string');
+for (const f of ['privacy.html', 'terms.html', 'contact.html', 'login.html', 'sponsor.html']) if (/adsbygoogle|pagead|DayWar/.test(out[f])) throw new Error(f + ' has ad code or an old brand string');
 if (!out['contact.html'].includes('mailto:kksjkdkk9933@gmail.com')) throw new Error('contact.html lost the public email');
 
 console.log('platform build: wrote ' + Object.keys(out).join(', ') + ' (SITE_URL=' + SITE_URL + ')');

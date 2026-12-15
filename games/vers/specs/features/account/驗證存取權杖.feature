@@ -1,6 +1,6 @@
 @cross
 Feature: 驗證存取權杖
-  橫切關注點：除綠界回呼與營運端點外，所有玩家操作需帶有效存取權杖（D03/D04）。
+  橫切關注點：除營運端點外，所有玩家操作需帶有效存取權杖（D03/D04）；CHANGE 2026-12-15 綠界回呼已移到平台。
   CHANGE 2026-12-11（SSO P2）：存取權杖改為平台帳號服務（platform/account）簽發的 JWT（ES256，15 分鐘，sub＝帳號 UUID，
   iss＝daywar.net，aud 含 vers，帶 kid 與 nickname，無 email）。塔防只用公鑰驗證，不再簽發任何權杖；舊的塔防權杖一律被拒。
   驗證項目：簽章（設定的公鑰）、演算法只允許 ES256、exp 必須存在且未過、iss 相符、aud 含 vers、sub 為 UUID、nickname 存在且 1–12 字。

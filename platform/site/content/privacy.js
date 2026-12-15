@@ -5,8 +5,8 @@ import { LINKTREE_URL, CONTACT_EMAIL, ADS_SETTINGS_URL, GOOGLE_ADS_POLICY_URL } 
 
 export const PRIVACY = {
   title: '隱私權政策',
-  description: 'DAYWAR 隱私權政策：Google 廣告與 Cookie、如何關閉個人化廣告、註冊帳號與使用 Google 登入時保存的資料與用途、未登入時不保存資料。',
-  updated: '2026-12-11',
+  description: 'DAYWAR 隱私權政策：Google 廣告與 Cookie、如何關閉個人化廣告、註冊帳號與使用 Google 登入時保存的資料與用途、贊助時保存的資料、未登入時不保存資料。',
+  updated: '2026-12-15',
   sections: [
     {
       h: '適用範圍',
@@ -46,6 +46,18 @@ export const PRIVACY = {
         '排行榜只顯示你設定的暱稱，不顯示你的 Google 名稱或電子郵件。',
         '進度與金幣跟著帳號保存，換裝置也接得上。',
         ['想刪除帳號，請透過 ', { text: '聯絡頁', href: '/contact.html' }, ' 提出。']
+      ]
+    },
+    {
+      h: '贊助時',
+      blocks: [
+        '贊助由綠界科技（ECPay）處理付款。我們會保存：',
+        { ul: [
+          '贊助單號、金額、付款方式類別、付款狀態與時間，以及綠界回傳的交易編號，用來確認付款並處理問題。',
+          '這筆贊助屬於哪個 DAYWAR 帳號。'
+        ] },
+        '我們不會收到你的卡號或銀行帳號。付款頁上填寫的資料由綠界依其隱私權政策處理。',
+        '排行榜只顯示名框，不顯示你贊助的金額或次數。'
       ]
     },
     {

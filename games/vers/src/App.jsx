@@ -16,29 +16,11 @@ import { getMyProgress, getMyWallet, createRun, settleRun } from './lib/api/inde
 import { initSession, login, logout, subscribe, getSession } from './lib/session.js';
 import { buildSettlement } from './lib/settlement.js';
 import { pendingSeasonNotice, markSeasonNoticeShown } from './lib/seasonNotice.js';
-import { nextGoal, TOPUP, LOGIN_PROMPT } from './lib/labels.js';
-import { TOPUP_ID_RE, getPendingTopup } from './lib/topup.js';
+import { nextGoal, LOGIN_PROMPT } from './lib/labels.js';
 import { TILES_DATA_URI } from './game/tiles.js';
 
 // settleRun error codes that mean the run is finished without a result (BDY-02 check failed, BDY-06 abandoned)
 const SETTLE_INVALID_CODES = new Set(['gam003', 'gam004']);
-
-// D49: back from ECPay the URL carries ?topup=<order id>. It is read once at load (module scope, so StrictMode's double
-// render cannot see an already-cleaned URL) and the parameter is removed; a pending id from sessionStorage covers the back button.
-let topupFromUrl = false;   // the id came from ?topup= (ECPay sent the player back), not only from the pending marker
-function readTopupReturn() {
-  if (typeof window === 'undefined') return null;
-  const parts = window.location.search.replace(/^\?/, '').split('&').filter(Boolean);
-  const hit = parts.find(p => p.startsWith('topup='));
-  if (hit === undefined) return getPendingTopup();
-  // drop only the topup parameter and keep every other one exactly as it was (e.g. ?debug)
-  const rest = parts.filter(p => p !== hit).join('&');
-  window.history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
-  const id = decodeURIComponent(hit.slice(6));
-  topupFromUrl = TOPUP_ID_RE.test(id);
-  return topupFromUrl ? id : getPendingTopup();
-}
-const TOPUP_RETURN = readTopupReturn();
 
 // Screens: home | ready (silver loadout) | game | result | wallet | shop | board | privacy | changelog.
 // Sign-in is the platform's page (/login.html?next=/vers/, lib/session.js login()); signed out the game is playable but
@@ -49,8 +31,7 @@ export default function App() {
   const { ui, hint, start, restart, pause, pickChoice, pickRest, leave, summary } = useGame({ canvasRef, appRef, stageRef, startKeyRef, sceneryRef });
 
   const session = useSyncExternalStore(subscribe, getSession);
-  const [screen, setScreen] = useState(TOPUP_RETURN ? 'shop' : 'home');
-  const [topupId, setTopupId] = useState(TOPUP_RETURN);   // order to confirm on the shop, only for the first visit
+  const [screen, setScreen] = useState('home');
   const [progress, setProgress] = useState(null);
   const [coins, setCoins] = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -58,7 +39,7 @@ export default function App() {
   const [run, setRun] = useState(null);              // { runId|null, tier, buff, status, body, result, settlement, seen }
   const [lastBuff, setLastBuff] = useState(null);
   const [seasonNotice, setSeasonNotice] = useState(null);   // D38: [{ key, text }] lines still owed on 首頁
-  const [banner, setBanner] = useState(null);        // { text, on: 'shop', kind: 'login' | 'sponsor' }: sign-in prompts
+  const [banner, setBanner] = useState(null);        // { text, on: 'shop', kind: 'login' }: sign-in prompts
 
   useEffect(() => { document.documentElement.style.setProperty('--tiles', `url("${TILES_DATA_URI}")`); }, []);
   useEffect(() => {
@@ -93,7 +74,6 @@ export default function App() {
   const go = to => {
     if (screen === 'result' && run) setRun(r => ({ ...r, seen: true }));
     if (to !== 'result' && to !== 'shop') setBanner(null);
-    if (to !== 'shop') setTopupId(null);
     // the wallet belongs to a signed-in player: signed out, its entry leads to the sign-in page
     if (to === 'wallet' && !getSession().loggedIn) { login(); return; }
     setScreen(to);
@@ -175,7 +155,6 @@ export default function App() {
   sceneryRef.current = screen !== 'game';
   const bannerFor = on => (banner && banner.on === on ? banner.text : null);
   const closeBanner = () => setBanner(null);
-  const sponsorLogin = () => setBanner({ text: TOPUP.loginFirst, on: 'shop', kind: 'sponsor' });
   // signed out, 購買 shows the sign-in prompt instead of buying; returns true when it did
   const interceptBuy = () => {
     if (getSession().loggedIn) return false;
@@ -199,7 +178,7 @@ export default function App() {
   } else if (screen === 'wallet') page = <WalletPage onBack={() => go('home')} onShop={() => go('shop')} onCoins={setCoins} />;
   else if (screen === 'shop') {
     page = <ShopPage onBack={() => go('home')} coins={coins} onCoins={setCoins} banner={bannerFor('shop')} signedIn={signedIn}
-      onBuyIntercept={interceptBuy} onLoginPrompt={loginPrompt} onSponsorLogin={sponsorLogin} nickname={progress ? progress.nickname : null} returnTopupId={topupId} topupFromBack={!topupFromUrl}
+      onBuyIntercept={interceptBuy} onLoginPrompt={loginPrompt}
       onBannerLogin={login} onBannerClose={closeBanner} />;
   } else if (screen === 'board') page = <LeaderboardPage onBack={() => go('home')} onPlay={() => go('home')} signedIn={session.loggedIn} />;
   else if (screen === 'privacy') page = <PrivacyPage onBack={() => go('home')} />;

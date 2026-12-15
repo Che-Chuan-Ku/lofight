@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 /**
  * Test-side issuer of platform account access tokens (SSO phase 2): JWT ES256 signed with the test-only key pair
  * (src/test/resources/keys), header kid = RFC 7638 thumbprint, iss daywar.net, aud [vers, gmk], sub = account UUID,
- * nickname claim, 15 minutes; times follow the scenario clock. Also forges the malformed tokens the rejection
+ * nickname claim, optional sponsorTier claim, 15 minutes; times follow the scenario clock. Also forges the malformed tokens the rejection
  * scenarios need (wrong aud / iss / alg / key, tampered payload, the former game HS256 token).
  */
 @Component
@@ -56,8 +56,19 @@ public class JwtHelper {
         this.jdbc = jdbc;
     }
 
-    /** Account and nickname a token is issued for. */
-    public record TokenSubject(UUID accountId, String nickname) {
+    /**
+     * Account, nickname and sponsorTier claim a token is issued for. sponsorTier null = the claim is left out; any other
+     * object (also an invalid one such as "2", 1.5 or 5) is written as is.
+     */
+    public record TokenSubject(UUID accountId, String nickname, Object sponsorTier) {
+
+        public TokenSubject(UUID accountId, String nickname) {
+            this(accountId, nickname, null);
+        }
+
+        public TokenSubject withSponsorTier(Object tier) {
+            return new TokenSubject(accountId, nickname, tier);
+        }
     }
 
     /** Subject of an existing player: its account_id and current nickname snapshot. */
@@ -143,6 +154,9 @@ public class JwtHelper {
                 .audience().add(audiences).and();
         if (subject.nickname() != null) {
             builder.claim("nickname", subject.nickname());
+        }
+        if (subject.sponsorTier() != null) {
+            builder.claim("sponsorTier", subject.sponsorTier());
         }
         return builder;
     }

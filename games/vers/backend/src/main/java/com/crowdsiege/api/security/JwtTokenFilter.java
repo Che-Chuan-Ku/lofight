@@ -22,8 +22,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Access token check (@cross 驗證存取權杖) for /api/** only. The token is a platform account access token
- * (PlatformTokenVerifier); a valid one is mapped to this game's player (created on first use, nickname snapshot
- * refreshed). Public paths skip the check, optional-auth paths (leaderboard and shop listing, readable signed out)
+ * (PlatformTokenVerifier); a valid one is mapped to this game's player (created on first use, nickname and sponsor tier
+ * snapshots refreshed). Public paths skip the check, optional-auth paths (leaderboard and shop listing, readable signed out)
  * accept a missing token but still reject an invalid one, every other API path requires a valid token. Non-API paths
  * (the bundled front-end page) are not checked.
  */
@@ -47,13 +47,8 @@ public class JwtTokenFilter extends OncePerRequestFilter {
         this.playerAccountService = playerAccountService;
         this.objectMapper = objectMapper;
         this.apiPrefix = apiPrefix;
-        this.publicPaths = Set.of(
-                // ECPay callbacks are authenticated by CheckMacValue, not by a player token.
-                apiPrefix + "/payments/ecpay/return",
-                apiPrefix + "/payments/ecpay/payment-info",
-                apiPrefix + "/payments/ecpay/order-result",
-                // ECPay streamer-donation notification: authenticated by decryption + CheckMacValue.
-                apiPrefix + "/ecpay/donate-notify");
+        // No public API path left: sponsorship (and its payment callbacks) moved to the platform account service.
+        this.publicPaths = Set.of();
         this.optionalAuthGetPaths = Set.of(
                 apiPrefix + "/leaderboards",
                 apiPrefix + "/shop-items");
@@ -93,7 +88,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
             throw new BusinessException(CommonErrorCode.TOKEN_INVALID);
         }
         PlatformAccount account = tokenVerifier.verify(header.substring(BEARER_PREFIX.length()).trim());
-        return playerAccountService.resolve(account.accountId(), account.nickname());
+        return playerAccountService.resolve(account.accountId(), account.nickname(), account.sponsorTier());
     }
 
     private void writeError(HttpServletResponse response, ErrorCode errorCode) throws IOException {
