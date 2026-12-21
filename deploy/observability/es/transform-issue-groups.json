@@ -1,0 +1,66 @@
+{
+ "source": {
+  "index": "logs-daywar.issues-*"
+ },
+ "dest": {
+  "index": "daywar-issue-groups"
+ },
+ "frequency": "1m",
+ "sync": {
+  "time": {
+   "field": "event.ingested",
+   "delay": "60s"
+  }
+ },
+ "pivot": {
+  "group_by": {
+   "fingerprint": {
+    "terms": {
+     "field": "issue.fingerprint"
+    }
+   }
+  },
+  "aggregations": {
+   "first_seen": {
+    "min": {
+     "field": "@timestamp"
+    }
+   },
+   "last_seen": {
+    "max": {
+     "field": "@timestamp"
+    }
+   },
+   "count": {
+    "value_count": {
+     "field": "issue.fingerprint"
+    }
+   },
+   "latest": {
+    "top_metrics": {
+     "metrics": [
+      {
+       "field": "service.name"
+      },
+      {
+       "field": "log.level"
+      },
+      {
+       "field": "issue.title"
+      },
+      {
+       "field": "service.version"
+      }
+     ],
+     "sort": {
+      "@timestamp": "desc"
+     }
+    }
+   }
+  }
+ },
+ "description": "one document per DAYWAR issue fingerprint",
+ "settings": {
+  "max_page_search_size": 500
+ }
+}

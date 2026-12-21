@@ -1,0 +1,28 @@
+{
+ "settings": {
+  "number_of_shards": 1,
+  "number_of_replicas": 0
+ },
+ "mappings": {
+  "properties": {
+   "fingerprint": {
+    "type": "keyword"
+   },
+   "status": {
+    "type": "keyword"
+   },
+   "note": {
+    "type": "text"
+   },
+   "commit": {
+    "type": "keyword"
+   },
+   "updated_at": {
+    "type": "date"
+   },
+   "updated_by": {
+    "type": "keyword"
+   }
+  }
+ }
+}

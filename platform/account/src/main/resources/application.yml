@@ -35,6 +35,11 @@ server:
     include-message: never
     include-stacktrace: never
 
+info:
+  app:
+    # Build version from pom.xml (resource filtering); written as service.version in ECS JSON logs (logback-spring.xml).
+    version: "@project.version@"
+
 logging:
   level:
     root: WARN

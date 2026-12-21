@@ -1,0 +1,100 @@
+{
+ "index_patterns": [
+  "logs-daywar.issues-*"
+ ],
+ "data_stream": {},
+ "priority": 300,
+ "template": {
+  "lifecycle": {
+   "data_retention": "90d"
+  },
+  "settings": {
+   "number_of_shards": 1,
+   "number_of_replicas": 0
+  },
+  "mappings": {
+   "dynamic_templates": [
+    {
+     "strings": {
+      "match_mapping_type": "string",
+      "mapping": {
+       "type": "keyword",
+       "ignore_above": 1024
+      }
+     }
+    }
+   ],
+   "properties": {
+    "@timestamp": {
+     "type": "date"
+    },
+    "message": {
+     "type": "text"
+    },
+    "event": {
+     "properties": {
+      "ingested": {
+       "type": "date"
+      },
+      "action": {
+       "type": "keyword"
+      },
+      "duration_ms": {
+       "type": "float"
+      }
+     }
+    },
+    "error": {
+     "properties": {
+      "stack_trace": {
+       "type": "text"
+      },
+      "type": {
+       "type": "keyword"
+      },
+      "message": {
+       "type": "text"
+      }
+     }
+    },
+    "client": {
+     "properties": {
+      "ip": {
+       "type": "ip"
+      }
+     }
+    },
+    "http": {
+     "properties": {
+      "response": {
+       "properties": {
+        "status_code": {
+         "type": "integer"
+        }
+       }
+      }
+     }
+    },
+    "issue": {
+     "properties": {
+      "fingerprint": {
+       "type": "keyword"
+      },
+      "key": {
+       "type": "keyword",
+       "ignore_above": 1024
+      },
+      "title": {
+       "type": "keyword",
+       "ignore_above": 512
+      }
+     }
+    }
+   }
+  }
+ },
+ "_meta": {
+  "owner": "daywar observability",
+  "description": "WARN/ERROR/5xx lines rerouted by the daywar-logs pipeline, 90 days"
+ }
+}

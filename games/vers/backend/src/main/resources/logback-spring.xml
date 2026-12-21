@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Console logging. LOG_FORMAT=ecs (environment variable, set in deploy/docker-compose.prod.yml) switches to one-line
+  ECS JSON for the log pipeline; anything else, or unset, keeps Spring Boot's default plain console output, so local
+  runs and tests look exactly as before. Levels still come from logging.level.* in application*.yml.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <!-- pom.xml version via resource filtering (application.yml game.build-version). -->
+    <springProperty scope="context" name="SERVICE_VERSION" source="game.build-version" defaultValue="unknown"/>
+
+    <appender name="ECS_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="co.elastic.logging.logback.EcsEncoder">
+            <serviceName>daywar-vers</serviceName>
+            <serviceVersion>${SERVICE_VERSION}</serviceVersion>
+        </encoder>
+    </appender>
+
+    <!-- LOG_FORMAT -> appender in use; an unknown or missing value falls back to the plain CONSOLE appender. -->
+    <property name="LOG_APPENDER_ecs" value="ECS_CONSOLE"/>
+    <property name="LOG_UNUSED_ecs" value="CONSOLE"/>
+
+    <root level="INFO">
+        <appender-ref ref="${LOG_APPENDER_${LOG_FORMAT:-plain}:-CONSOLE}"/>
+    </root>
+    <!-- The other appender hangs on a logger that is always OFF: it never writes, and logback does not dump its
+         "appender not referenced" status warning onto the console at startup. -->
+    <logger name="logformat.unused" level="OFF" additivity="false">
+        <appender-ref ref="${LOG_UNUSED_${LOG_FORMAT:-plain}:-ECS_CONSOLE}"/>
+    </logger>
+</configuration>

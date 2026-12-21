@@ -16,7 +16,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Maps every failure onto the envelope. Request bodies and exception messages are never logged: they can carry
- * passwords, tokens or email addresses.
+ * passwords, tokens or email addresses. Unexpected exceptions are logged with their stack frames (RedactedErrorLog).
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -45,8 +45,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Map<String, Object>>> handleUnknown(Exception ex) {
-        // Class name only: messages of driver / framework exceptions may echo request values.
-        log.error("unhandled_exception type={}", ex.getClass().getName());
+        // Stack trace with class names and frames, but every exception message replaced by a fixed text: messages of
+        // driver / framework exceptions may echo request values.
+        RedactedErrorLog.error(log, ex, "unhandled_exception type={}", ex.getClass().getName());
         return toResponse(ErrorCode.INTERNAL);
     }
 

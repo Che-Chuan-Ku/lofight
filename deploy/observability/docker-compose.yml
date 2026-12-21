@@ -1,0 +1,51 @@
+# Observability for DAYWAR: Filebeat ships container logs of the daywar / gomoku / edge compose projects into the
+# Elasticsearch that already runs on this host (compose project knowledge-es, 127.0.0.1:9200); Kibana reads them.
+# Both use the host network so nothing in the other project's compose file has to change. Nothing is published:
+# open Kibana with  ssh -L 5601:127.0.0.1:5601 deploy@<host>  and browse http://localhost:5601.
+# Secrets live in .env next to this file on the server (mode 600), names in env.example.
+name: observability
+
+services:
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.5.5
+    user: root # reads /var/lib/docker/containers and the docker socket, both root-only
+    network_mode: host
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    environment:
+      ES_URL: ${ES_URL:-http://127.0.0.1:9200}
+      ES_WRITER_API_KEY: ${ES_WRITER_API_KEY}
+    volumes:
+      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat-data:/usr/share/filebeat/data
+    mem_limit: 300m
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.5.5
+    network_mode: host
+    environment:
+      SERVER_HOST: 127.0.0.1
+      SERVER_PORT: "5601"
+      SERVER_NAME: daywar-kibana
+      ELASTICSEARCH_HOSTS: ${ES_URL:-http://127.0.0.1:9200}
+      ELASTICSEARCH_SERVICEACCOUNTTOKEN: ${KIBANA_SERVICE_TOKEN}
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+      XPACK_SECURITY_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+      XPACK_REPORTING_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+      # English only: this Kibana picks a language from the browser, and its only Chinese is a partial zh-CN.
+      I18N_DEFAULTLOCALE: en
+      I18N_LOCALES: '["en"]'
+      I18N_ALLOWLOCALECOOKIE: "false"
+      TELEMETRY_OPTIN: "false"
+      NODE_OPTIONS: --max-old-space-size=700
+    mem_limit: 1100m
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  filebeat-data:

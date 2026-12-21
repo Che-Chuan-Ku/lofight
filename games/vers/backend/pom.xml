@@ -13,7 +13,7 @@
 
     <groupId>com.crowdsiege</groupId>
     <artifactId>api</artifactId>
-    <version>19.3.10</version>
+    <version>19.3.11</version>
     <name>daywar-api</name>
     <description>DayWar v19 backend (Spring Boot 3.2 + JPA + Cucumber E2E)</description>
 
@@ -81,6 +81,13 @@
             <artifactId>jjwt-jackson</artifactId>
             <version>${jjwt.version}</version>
             <scope>runtime</scope>
+        </dependency>
+
+        <!-- One-line ECS JSON console logs when LOG_FORMAT=ecs (logback-spring.xml); version checked on Maven Central. -->
+        <dependency>
+            <groupId>co.elastic.logging</groupId>
+            <artifactId>logback-ecs-encoder</artifactId>
+            <version>1.8.0</version>
         </dependency>
 
         <dependency>

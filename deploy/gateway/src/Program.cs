@@ -167,12 +167,17 @@ app.Use(async (c, next) =>
         var tags = new TagList { { "site", name }, { "service", service }, { "status_class", $"{status / 100}xx" } };
         requests.Add(1, tags);
         duration.Record(seconds, new TagList { { "site", name }, { "service", service } });
+        // User agent, for telling crawlers from people in traffic reports: client-controlled, so capped and stripped of
+        // quotes and control characters. Kept last so the fields before it stay parseable.
+        var agent = c.Request.Headers.UserAgent.ToString();
+        if (agent.Length > 200) agent = agent[..200];
+        agent = string.Concat(agent.Where(ch => !char.IsControl(ch) && ch != '"'));
         // Path only: query strings can carry tokens.
         access.LogInformation(
-            "{Site}/{Service} {Method} {Host}{Path} -> {Status} in {DurationMs}ms upstream={Upstream} route={Route} owner={Owner} client={Client} proto={Protocol} trace={TraceId}",
+            "{Site}/{Service} {Method} {Host}{Path} -> {Status} in {DurationMs}ms upstream={Upstream} route={Route} owner={Owner} client={Client} proto={Protocol} trace={TraceId} ua=\"{UserAgent}\"",
             name, service, c.Request.Method, c.Request.Host.Host, c.Request.Path.Value, status, Math.Round(seconds * 1000, 1),
             proxy?.ProxiedDestination?.Model.Config.Address ?? "-", proxy?.Route.Config.RouteId ?? "-", site?.Owner ?? "-",
-            c.Connection.RemoteIpAddress?.ToString() ?? "-", c.Request.Protocol, traceId);
+            c.Connection.RemoteIpAddress?.ToString() ?? "-", c.Request.Protocol, traceId, agent.Length == 0 ? "-" : agent);
     }
 });
 

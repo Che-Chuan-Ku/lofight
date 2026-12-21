@@ -1,0 +1,160 @@
+{
+ "description": "DAYWAR container logs: parse, anonymise addresses, fingerprint WARN/ERROR, route issues to their own data stream",
+ "processors": [
+  {
+   "set": {
+    "field": "event.ingested",
+    "value": "{{{_ingest.timestamp}}}"
+   }
+  },
+  {
+   "json": {
+    "field": "message",
+    "target_field": "j",
+    "if": "ctx.message != null && ctx.message.startsWith('{')",
+    "ignore_failure": true
+   }
+  },
+  {
+   "grok": {
+    "field": "j.Message",
+    "patterns": [
+     "^%{NOTSPACE:gw.site}/%{NOTSPACE:gw.service} %{WORD:http.request.method} %{GWHOST:url.domain}%{GWPATH:url.path} -> %{INT:http.response.status_code:int} in %{NUMBER:event_duration_ms:float}ms upstream=%{NOTSPACE} route=%{NOTSPACE} owner=%{NOTSPACE} client=%{NOTSPACE:client.ip} proto=%{NOTSPACE} trace=%{NOTSPACE:trace.id}( ua=\"%{DATA:user_agent.original}\")?$"
+    ],
+    "pattern_definitions": {
+     "GWHOST": "[^/ ]+",
+     "GWPATH": "/\\S*"
+    },
+    "if": "ctx.j instanceof Map && ctx.j.Category == 'Gateway.Access'",
+    "ignore_failure": true
+   }
+  },
+  {
+   "drop": {
+    "if": "ctx.j instanceof Map && ctx.j.Category == 'Gateway.Access' && (ctx.gw == null || ctx.gw.site != 'daywar')"
+   }
+  },
+  {
+   "script": {
+    "lang": "painless",
+    "source": "// Normalises one container log line into ECS-ish fields and derives the issue fingerprint key.\n// Input: ctx.message (raw line, possibly multi-line), ctx.j (parsed JSON object when the line was JSON),\n// ctx.container.name, ctx.stream, and for gateway access lines the fields a grok processor already extracted.\nString raw = ctx.message == null ? '' : ctx.message;\nString cname = ctx.container != null && ctx.container.name != null ? ctx.container.name : 'unknown';\nString svc = params.services.containsKey(cname) ? params.services.get(cname) : cname;\nctx.service = new HashMap();\nctx.service.name = svc;\nif (ctx.log == null) { ctx.log = new HashMap(); }\nif (ctx.error == null) { ctx.error = new HashMap(); }\nString level = null;\nString msg = raw;\nString stack = null;\nString etype = null;\nString ts = null;\nctx.parse = 'plain';\n\nif (ctx.j instanceof Map) {\n  Map j = ctx.j;\n  ctx.parse = 'json';\n  if (j.containsKey('Category') && j.containsKey('LogLevel')) {\n    // edge gateway (.NET console JSON)\n    level = params.dotnet.containsKey(j.LogLevel) ? params.dotnet.get(j.LogLevel) : 'INFO';\n    ctx.log.logger = j.Category;\n    msg = j.Message == null ? '' : j.Message.toString();\n    ts = j.Timestamp;\n    if (j.Exception != null) { stack = j.Exception.toString(); }\n    if (ctx.http != null && ctx.http.response != null && ctx.http.response.status_code != null) { ctx.kind = 'access'; }\n  } else if ('nginx'.equals(j.proc)) {\n    ctx.kind = 'access';\n    ctx.proc = 'nginx';\n    ts = j.get('@timestamp');\n    ctx.http = new HashMap(); ctx.http.request = new HashMap(); ctx.http.response = new HashMap();\n    ctx.http.request.method = j.get('http.request.method');\n    def sc = j.get('http.response.status_code');\n    if (sc != null) { ctx.http.response.status_code = Integer.parseInt(sc.toString()); }\n    ctx.url = new HashMap(); ctx.url.path = j.get('url.path');\n    if (j.get('trace.id') != null && j.get('trace.id').toString().length() > 0) { ctx.trace = new HashMap(); ctx.trace.id = j.get('trace.id'); }\n    if (j.get('client.ip') != null) { ctx.client = new HashMap(); ctx.client.ip = j.get('client.ip').toString(); }\n    if (j.get('user_agent.original') != null) { ctx.user_agent = new HashMap(); ctx.user_agent.original = j.get('user_agent.original'); }\n    def rt = j.get('request_time_s');\n    if (rt != null) { ctx.event_duration_ms = Math.round(Double.parseDouble(rt.toString()) * 1000.0); }\n    msg = (ctx.http.request.method == null ? '-' : ctx.http.request.method) + ' ' + ctx.url.path + ' -> ' + sc;\n    level = 'INFO';\n  } else {\n    // ECS encoder (Spring Boot) and the backup scripts: flat dotted keys\n    def lv = j.get('log.level');\n    level = lv == null ? 'INFO' : lv.toString().toUpperCase();\n    msg = j.message == null ? '' : j.message.toString();\n    ts = j.get('@timestamp');\n    if (j.get('log.logger') != null) { ctx.log.logger = j.get('log.logger'); }\n    if (j.get('service.name') != null) { ctx.service.name = j.get('service.name'); svc = ctx.service.name; }\n    if (j.get('service.version') != null) { ctx.service.version = j.get('service.version'); }\n    if (j.get('trace.id') != null) { ctx.trace = new HashMap(); ctx.trace.id = j.get('trace.id'); }\n    if (j.get('event.action') != null) { ctx.event_action = j.get('event.action'); }\n    if (j.get('error.type') != null) { etype = j.get('error.type').toString(); }\n    if (j.get('error.stack_trace') != null) {\n      def st = j.get('error.stack_trace');\n      if (st instanceof List) { StringBuilder sb = new StringBuilder(); for (def l : st) { sb.append(l.toString()).append(params.nl); } stack = sb.toString(); }\n      else { stack = st.toString(); }\n    }\n    if (svc.startsWith('gomoku')) { ctx.proc = 'backend'; }\n  }\n} else {\n  int nl = raw.indexOf(params.nl);\n  String head = nl < 0 ? raw : raw.substring(0, nl);\n  String rest = nl < 0 ? null : raw.substring(nl + 1);\n  def m = /^(\\d{4}-\\d\\d-\\d\\dT[\\d:.]+(?:Z|[+-]\\d\\d:\\d\\d))\\s+([A-Z]+)\\s+\\d+ --- (?:\\[[^\\]]*\\] )?\\[[^\\]]*\\] (\\S+)\\s*: (.*)$/.matcher(head);\n  if (m.find()) {\n    // Spring Boot default console format\n    ts = m.group(1); level = m.group(2); ctx.log.logger = m.group(3); msg = m.group(4);\n    if (rest != null && rest.trim().length() > 0) { stack = rest.trim(); }\n    if (msg.trim().length() == 0 && stack != null) { int e = stack.indexOf(params.nl); msg = e < 0 ? stack : stack.substring(0, e); stack = null; }\n    if (svc.startsWith('gomoku')) { ctx.proc = 'backend'; }\n  } else if ((m = /^(\\S+) - \\S+ \\[([^\\]]+)\\] \"(\\S+) (\\S+) [^\"]*\" (\\d{3}) (\\d+|-) \"[^\"]*\" \"([^\"]*)\"/.matcher(head)).find()) {\n    // nginx combined access log; the address is the proxy in front, so it is not kept\n    ctx.kind = 'access'; ctx.proc = 'nginx';\n    ts = m.group(2);\n    String p = m.group(4); int q = p.indexOf('?'); if (q >= 0) { p = p.substring(0, q); }\n    ctx.http = new HashMap(); ctx.http.request = new HashMap(); ctx.http.response = new HashMap();\n    ctx.http.request.method = m.group(3); ctx.http.response.status_code = Integer.parseInt(m.group(5));\n    ctx.url = new HashMap(); ctx.url.path = p;\n    ctx.user_agent = new HashMap(); ctx.user_agent.original = m.group(7);\n    msg = m.group(3) + ' ' + p + ' -> ' + m.group(5);\n    level = 'INFO';\n  } else if ((m = /^\\d{4}\\/\\d\\d\\/\\d\\d \\d\\d:\\d\\d:\\d\\d \\[(\\w+)\\] (.*)$/.matcher(head)).find()) {\n    // nginx error log\n    ctx.proc = 'nginx';\n    String nl2 = m.group(1);\n    level = ('warn'.equals(nl2)) ? 'WARN' : (('error'.equals(nl2) || 'crit'.equals(nl2) || 'alert'.equals(nl2) || 'emerg'.equals(nl2)) ? 'ERROR' : 'INFO');\n    msg = m.group(2);\n  } else if ((m = /^(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d+) UTC \\[\\d+\\] (\\w+):\\s+(.*)$/.matcher(head)).find()) {\n    // PostgreSQL\n    ts = m.group(1).replace(' ', 'T') + 'Z';\n    String pl = m.group(2);\n    level = ('ERROR'.equals(pl) || 'FATAL'.equals(pl) || 'PANIC'.equals(pl)) ? 'ERROR' : ('WARNING'.equals(pl) ? 'WARN' : 'INFO');\n    msg = raw.substring(raw.indexOf(pl + ':') );\n  } else if (params.shell_services.contains(svc)) {\n    // Backup loops and the certbot sidecar print free text. Certbot's own multi-line explanations stay informational:\n    // the sidecar's one-line verdict is the issue.\n    boolean bad = /(?i)\\b(fail(ed|ure)?|error|fatal|cannot|denied)\\b/.matcher(raw).find();\n    level = bad && (!'edge-certbot'.equals(svc) || raw.startsWith('certbot-sidecar:')) ? 'ERROR' : 'INFO';\n  } else if ('gomoku-app'.equals(svc) && 'stderr'.equals(ctx.stream)) {\n    // Next.js server writes its errors to stderr as free text\n    ctx.proc = 'web'; level = 'ERROR';\n  } else {\n    if ('gomoku-app'.equals(svc)) { ctx.proc = 'web'; }\n    level = 'INFO';\n  }\n}\n\nif ('WARNING'.equals(level)) { level = 'WARN'; }\nif ('FATAL'.equals(level) || 'CRITICAL'.equals(level)) { level = 'ERROR'; }\nif ('TRACE'.equals(level) || 'DEBUG'.equals(level)) { level = 'INFO'; }\nif (!('INFO'.equals(level) || 'WARN'.equals(level) || 'ERROR'.equals(level))) { level = 'INFO'; }\n\n// Upstream failures seen at the edge or at nginx are issues even though the access line itself is informational.\nint status = 0;\nif (ctx.http != null && ctx.http.response != null && ctx.http.response.status_code != null) { status = Integer.parseInt(ctx.http.response.status_code.toString()); }\nif (status >= 500) { level = 'ERROR'; }\n\nif (stack != null && etype == null) {\n  def tm = /(?m)^(?:Caused by: )?([A-Za-z_][\\w.$]*(?:Exception|Error|Throwable))\\b/.matcher(stack);\n  if (tm.find()) { etype = tm.group(1); }\n}\nif (ts != null) { ctx.ts = ts; }\nctx.log.level = level;\nctx.message = msg.length() > 8000 ? msg.substring(0, 8000) : msg;\nif (stack != null) {\n  // Docker hands over each line with its own newline, so joined traces come with blank lines in between.\n  StringBuilder sb = new StringBuilder();\n  for (String l : stack.splitOnToken(params.nl)) { if (l.trim().length() > 0) { sb.append(l).append(params.nl); } }\n  stack = sb.toString();\n  ctx.error.stack_trace = stack.length() > 30000 ? stack.substring(0, 30000) : stack;\n}\nif (etype != null) { ctx.error.type = etype; }\nif (ctx.error.isEmpty()) { ctx.remove('error'); }\n\n// event.action: the snake_case event name that starts most application messages\nif (ctx.event_action == null) {\n  def am = /^([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\\b/.matcher(msg);\n  if (am.find()) { ctx.event_action = am.group(1); }\n}\n\n// Addresses are stored with the host part zeroed.\nif (ctx.client != null && ctx.client.ip != null) {\n  String ip = ctx.client.ip.toString();\n  if (ip.startsWith('::ffff:')) { ip = ip.substring(7); }\n  def v4 = /^(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})\\.\\d{1,3}$/.matcher(ip);\n  if (v4.find()) { ctx.client.ip = v4.group(1) + '.0'; }\n  else {\n    def v6 = /^([0-9a-fA-F]{1,4}):([0-9a-fA-F]{0,4}):([0-9a-fA-F]{0,4}):/.matcher(ip);\n    if (v6.find() && v6.group(2).length() > 0 && v6.group(3).length() > 0) { ctx.client.ip = v6.group(1) + ':' + v6.group(2) + ':' + v6.group(3) + '::'; }\n    else { ctx.remove('client'); }\n  }\n}\n\n// Issue grouping\nif ('WARN'.equals(level) || 'ERROR'.equals(level)) {\n  String key; String title;\n  if (stack != null) {\n    String frame = null;\n    def fm = /at ((?:net\\.daywar|com\\.crowdsiege|com\\.gomoku|Gateway)[\\w.$]*)[\\(\\s]/.matcher(stack);\n    // Spring proxies (Service$$SpringCGLIB$$0.method) are the same place as the class they wrap.\n    if (fm.find()) { frame = /\\$\\$[\\w$]*/.matcher(fm.group(1)).replaceAll(''); }\n    key = 'exc|' + (etype == null ? '?' : etype) + '|' + (frame == null ? '?' : frame);\n    String shortType = etype == null ? 'Exception' : etype.substring(etype.lastIndexOf('.') + 1);\n    title = shortType + (frame == null ? '' : ' @ ' + frame);\n    if (frame == null && ctx.event_action != null) { key = key + '|' + ctx.event_action; }\n  } else if (ctx.event_action != null) {\n    key = 'evt|' + ctx.event_action; title = ctx.event_action.toString();\n  } else if (status >= 500 && ctx.url != null && ctx.url.path != null) {\n    String p = ctx.url.path.toString();\n    p = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/.matcher(p).replaceAll('*');\n    p = /\\/\\d+(?=\\/|$)/.matcher(p).replaceAll('/#');\n    String meth = ctx.http.request != null && ctx.http.request.method != null ? ctx.http.request.method.toString() : '-';\n    key = 'http|' + meth + '|' + p + '|' + status; title = meth + ' ' + p + ' -> ' + status;\n  } else {\n    String n = msg;\n    int cut = n.indexOf(params.nl); if (cut >= 0) { n = n.substring(0, cut); }\n    n = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/.matcher(n).replaceAll('*');\n    n = /\\d+/.matcher(n).replaceAll('#');\n    if (n.length() > 120) { n = n.substring(0, 120); }\n    key = 'msg|' + (ctx.log.logger == null ? '' : ctx.log.logger) + '|' + n; title = n;\n  }\n  ctx.issue = new HashMap();\n  ctx.issue.key = key;\n  ctx.issue.title = title.length() > 200 ? title.substring(0, 200) : title;\n  ctx.issue.group = svc + '|' + level + '|' + key;\n}\nctx.remove('j');\nctx.remove('gw');\n",
+    "params": {
+     "nl": "\n",
+     "services": {
+      "daywar-account-1": "daywar-account",
+      "daywar-vers-1": "daywar-vers",
+      "daywar-platform-1": "daywar-platform",
+      "daywar-db-1": "daywar-db",
+      "daywar-backup-1": "daywar-backup",
+      "daywar-account-db-init-1": "daywar-account-db-init",
+      "gomoku-app-1": "gomoku-app",
+      "gomoku-db-1": "gomoku-db",
+      "gomoku-backup-1": "gomoku-backup",
+      "edge-gateway-1": "edge-gateway",
+      "edge-certbot-1": "edge-certbot"
+     },
+     "dotnet": {
+      "Trace": "INFO",
+      "Debug": "INFO",
+      "Information": "INFO",
+      "Warning": "WARN",
+      "Error": "ERROR",
+      "Critical": "ERROR"
+     },
+     "shell_services": [
+      "daywar-backup",
+      "gomoku-backup",
+      "edge-certbot",
+      "daywar-account-db-init"
+     ]
+    }
+   }
+  },
+  {
+   "date": {
+    "field": "ts",
+    "formats": [
+     "ISO8601",
+     "dd/MMM/yyyy:HH:mm:ss Z"
+    ],
+    "if": "ctx.ts != null",
+    "ignore_failure": true
+   }
+  },
+  {
+   "remove": {
+    "field": "ts",
+    "ignore_missing": true
+   }
+  },
+  {
+   "rename": {
+    "field": "event_action",
+    "target_field": "event.action",
+    "ignore_missing": true
+   }
+  },
+  {
+   "rename": {
+    "field": "event_duration_ms",
+    "target_field": "event.duration_ms",
+    "ignore_missing": true
+   }
+  },
+  {
+   "fingerprint": {
+    "fields": [
+     "issue.group"
+    ],
+    "target_field": "issue.fingerprint",
+    "method": "SHA-1",
+    "if": "ctx.issue != null"
+   }
+  },
+  {
+   "gsub": {
+    "field": "issue.fingerprint",
+    "pattern": "[^A-Za-z0-9]",
+    "replacement": "",
+    "if": "ctx.issue != null"
+   }
+  },
+  {
+   "remove": {
+    "field": "issue.group",
+    "ignore_missing": true
+   }
+  },
+  {
+   "reroute": {
+    "dataset": "daywar.issues",
+    "namespace": "default",
+    "if": "ctx.issue != null"
+   }
+  }
+ ],
+ "on_failure": [
+  {
+   "set": {
+    "field": "parse",
+    "value": "failed"
+   }
+  },
+  {
+   "set": {
+    "field": "error.message",
+    "value": "{{{_ingest.on_failure_message}}}"
+   }
+  },
+  {
+   "remove": {
+    "field": [
+     "j",
+     "gw",
+     "ts"
+    ],
+    "ignore_missing": true
+   }
+  }
+ ]
+}

@@ -14,6 +14,22 @@ map $http_x_forwarded_proto $fwd_proto {
     ''      $scheme;
 }
 
+# One JSON object per access log line for the log pipeline (Filebeat -> Elasticsearch). url.path is $uri: the path
+# only, never the query string ($request / $request_uri would log tokens and order numbers). client.ip is the
+# connecting address: this nginx does not trust X-Forwarded-For (no real_ip), so behind the edge gateway it is the
+# gateway's address; the gateway's own access log carries the client address. trace.id is the gateway's X-Request-Id.
+map $upstream_response_time $upstream_time_json {
+    # Several upstream tries ("0.004, 0.012") -> the last one; no upstream ("" or "-") -> null.
+    "~(?<upstream_last>[0-9.]+)$" $upstream_last;
+    default                      null;
+}
+log_format json_access escape=json
+    '{"@timestamp":"$time_iso8601","proc":"nginx",'
+    '"http.request.method":"$request_method","url.path":"$uri",'
+    '"http.response.status_code":$status,"request_time_s":$request_time,"upstream_time_s":$upstream_time_json,'
+    '"trace.id":"$http_x_request_id","client.ip":"$remote_addr",'
+    '"http.response.bytes":$body_bytes_sent,"user_agent.original":"$http_user_agent"}';
+
 gzip on;
 gzip_comp_level 5;
 gzip_min_length 512;
@@ -30,6 +46,8 @@ server {
     absolute_redirect off;
     server_tokens off;
     client_max_body_size 1m;
+    # stdout of the official image; /healthz below stays unlogged.
+    access_log /var/log/nginx/access.log json_access;
 
     # Variable proxy_pass defers DNS to request time (needs `resolver`) and keeps nginx booting while a game service is
     # down; the resolver comes from /etc/resolv.conf (see docker-entrypoint.sh).

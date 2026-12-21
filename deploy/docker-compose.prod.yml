@@ -46,6 +46,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       ADSENSE_PUBLISHER_ID: ${ADSENSE_PUBLISHER_ID:-}
       JAVA_OPTS: ${JAVA_OPTS:--Xmx768m}
+      # One-line ECS JSON console logs for the log pipeline (logback-spring.xml); unset = plain Spring Boot output.
+      LOG_FORMAT: ecs
     depends_on:
       db:
         condition: service_healthy
@@ -94,6 +96,8 @@ services:
       # Origin used in ReturnURL / PaymentInfoURL / OrderResultURL / ClientBackURL.
       APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:?set APP_PUBLIC_BASE_URL in deploy/.env}
       JAVA_OPTS: ${ACCOUNT_JAVA_OPTS:--Xmx192m -Xss512k -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC}
+      # One-line ECS JSON console logs for the log pipeline (logback-spring.xml); unset = plain Spring Boot output.
+      LOG_FORMAT: ecs
     depends_on:
       db:
         condition: service_healthy

@@ -24,6 +24,9 @@ services:
       ACCOUNT_JWT_PUBLIC_KEY: ${ACCOUNT_JWT_PUBLIC_KEY:?set ACCOUNT_JWT_PUBLIC_KEY in .env}
       ACCOUNT_JWT_ISSUER: ${ACCOUNT_JWT_ISSUER:-daywar.net}
       JVM_OPTS: ${JVM_OPTS:--Xmx512m -Xms128m}
+      # Spring Boot writes one-line ECS JSON (backend logback-spring.xml); supervisord passes the container environment
+      # on to the java process. nginx writes JSON access lines regardless; Next.js stays plain text.
+      LOG_FORMAT: ecs
     depends_on:
       db:
         condition: service_healthy

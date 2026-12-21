@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""DAYWAR issue list from Elasticsearch: grouped WARN/ERROR log lines. Standard library only.
+
+  obs-issues list  [--since 24h|7d|all] [--service NAME] [--level ERROR|WARN] [--status open|resolved|ignored|all] [--json]
+  obs-issues show  FINGERPRINT [--samples 5]        group summary and its latest samples with stack traces
+  obs-issues trace TRACE_ID                         every log line of one request, across gateway / nginx / services
+  obs-issues resolve FINGERPRINT [--commit SHA] [--note TEXT]
+  obs-issues ignore  FINGERPRINT [--note TEXT]
+  obs-issues reopen  FINGERPRINT
+  obs-issues report [--hours 24] [--out DIR]        markdown + JSON report (new, recurring, rising, still open, health)
+  obs-issues health                                 last log line per service, last backups
+
+A fingerprint may be shortened to its first 8+ characters. Credentials come from the .env next to this script's
+parent directory (ES_URL, ES_READER_API_KEY, ES_STATE_API_KEY): read-only except for the issue state index.
+A resolved issue that logs again after it was resolved is reported as "recurring" and counts as open.
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TPE = dt.timezone(dt.timedelta(hours=8))
+ISSUES = 'logs-daywar.issues-*'
+ALL_LOGS = 'logs-daywar.*'
+STATE = 'daywar-issue-state'
+# Services expected to keep talking; a quiet one is reported by `health`. Minutes of silence tolerated.
+EXPECT = {'edge-gateway': 180, 'daywar-platform': 360, 'daywar-db': 60, 'gomoku-db': 60, 'gomoku-app': 1440,
+          'daywar-vers': 10080, 'daywar-account': 1500}
+BACKUPS = {'daywar-backup': 26, 'gomoku-backup': 26}  # hours
+
+
+def load_env():
+    env = dict(os.environ)
+    path = os.path.join(HERE, '..', '.env')
+    if os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            for line in f:
+                if '=' in line and not line.lstrip().startswith('#'):
+                    k, v = line.rstrip('\n').split('=', 1)
+                    env.setdefault(k, v)
+    return env
+
+
+ENV = load_env()
+
+
+def es(method, path, body=None, key='ES_READER_API_KEY'):
+    url = ENV.get('ES_URL', 'http://127.0.0.1:9200') + path
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={
+        'Authorization': 'ApiKey ' + ENV.get(key, ''), 'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors='replace')[:400]
+        sys.exit(f'elasticsearch {e.code} on {method} {path}: {detail}')
+    except urllib.error.URLError as e:
+        sys.exit(f'elasticsearch unreachable: {e.reason}')
+
+
+def since_clause(since):
+    if since in (None, 'all'):
+        return None
+    if not re.fullmatch(r'\d+[mhd]', since):
+        sys.exit('--since takes e.g. 30m, 24h, 7d or all')
+    return {'range': {'@timestamp': {'gte': 'now-' + since}}}
+
+
+def local(ts):
+    if not ts:
+        return '-'
+    return dt.datetime.fromisoformat(ts.replace('Z', '+00:00')).astimezone(TPE).strftime('%m-%d %H:%M')
+
+
+def states():
+    r = es('POST', f'/{STATE}/_search', {'size': 2000, 'query': {'match_all': {}}})
+    return {h['_id']: h['_source'] for h in r['hits']['hits']}
+
+
+def groups(since=None, service=None, level=None, extra=None):
+    """Issue groups computed live from the issues data stream (the transform index feeds Kibana; this stays exact)."""
+    must = [c for c in (since_clause(since), extra) if c]
+    if service:
+        must.append({'term': {'service.name': service}})
+    if level:
+        must.append({'term': {'log.level': level.upper()}})
+    body = {'size': 0, 'query': {'bool': {'filter': must}} if must else {'match_all': {}}, 'aggs': {'g': {
+        'terms': {'field': 'issue.fingerprint', 'size': 500, 'order': {'last': 'desc'}},
+        'aggs': {'first': {'min': {'field': '@timestamp'}}, 'last': {'max': {'field': '@timestamp'}},
+                 'versions': {'terms': {'field': 'service.version', 'size': 5}},
+                 'top': {'top_metrics': {'metrics': [{'field': 'service.name'}, {'field': 'log.level'}, {'field': 'issue.title'}],
+                                         'sort': {'@timestamp': 'desc'}}}}}}}
+    out = []
+    for b in es('POST', f'/{ISSUES}/_search', body)['aggregations']['g']['buckets']:
+        m = b['top']['top'][0]['metrics']
+        out.append({'fingerprint': b['key'], 'service': m.get('service.name'), 'level': m.get('log.level'),
+                    'title': m.get('issue.title'), 'count': b['doc_count'], 'first_seen': b['first']['value_as_string'],
+                    'last_seen': b['last']['value_as_string'], 'versions': [v['key'] for v in b['versions']['buckets']]})
+    return out
+
+
+def lifetime(fingerprints):
+    """First-ever sighting and total count per fingerprint (within retention)."""
+    if not fingerprints:
+        return {}
+    body = {'size': 0, 'query': {'terms': {'issue.fingerprint': fingerprints}}, 'aggs': {'g': {
+        'terms': {'field': 'issue.fingerprint', 'size': len(fingerprints)},
+        'aggs': {'first': {'min': {'field': '@timestamp'}}}}}}
+    return {b['key']: {'first_seen': b['first']['value_as_string'], 'total': b['doc_count']}
+            for b in es('POST', f'/{ISSUES}/_search', body)['aggregations']['g']['buckets']}
+
+
+def with_status(rows, st):
+    for r in rows:
+        s = st.get(r['fingerprint'])
+        status = s['status'] if s else 'open'
+        if status == 'resolved' and r['last_seen'] > s.get('updated_at', ''):
+            status = 'recurring'
+        r['status'] = status
+        if s:
+            r['note'] = s.get('note')
+            r['commit'] = s.get('commit')
+    return rows
+
+
+def resolve_fp(prefix):
+    if len(prefix) >= 27:
+        return prefix
+    if len(prefix) < 6:
+        sys.exit('fingerprint prefix needs at least 6 characters')
+    r = es('POST', f'/{ISSUES}/_search', {'size': 0, 'query': {'prefix': {'issue.fingerprint': prefix}},
+                                           'aggs': {'g': {'terms': {'field': 'issue.fingerprint', 'size': 5}}}})
+    hits = [b['key'] for b in r['aggregations']['g']['buckets']]
+    if len(hits) != 1:
+        sys.exit(f'{len(hits)} fingerprints start with {prefix}: {hits}')
+    return hits[0]
+
+
+def table(rows):
+    if not rows:
+        return '（沒有符合的項目）'
+    out = ['| 指紋 | 服務 | 等級 | 狀態 | 次數 | 首次 | 最近 | 標題 |', '|---|---|---|---|---|---|---|---|']
+    for r in rows:
+        title = (r['title'] or '').replace('|', '\\|')[:110]
+        out.append(f"| {r['fingerprint'][:10]} | {r['service']} | {r['level']} | {r.get('status', '-')} | {r['count']} | "
+                   f"{local(r['first_seen'])} | {local(r['last_seen'])} | {title} |")
+    return '\n'.join(out)
+
+
+def cmd_list(a):
+    rows = with_status(groups(a.since, a.service, a.level), states())
+    if a.status != 'all':
+        want = {'open': ('open', 'recurring')}.get(a.status, (a.status,))
+        rows = [r for r in rows if r['status'] in want]
+    print(json.dumps(rows, ensure_ascii=False, indent=1) if a.json else table(rows))
+
+
+def cmd_show(a):
+    fp = resolve_fp(a.fingerprint)
+    rows = with_status(groups('all', extra={'term': {'issue.fingerprint': fp}}), states())
+    if not rows:
+        sys.exit('no such issue')
+    g = rows[0]
+    r = es('POST', f'/{ISSUES}/_search', {'size': a.samples, 'query': {'term': {'issue.fingerprint': fp}},
+                                           'sort': [{'@timestamp': 'desc'}]})
+    samples = [{k: h['_source'].get(k) for k in ('@timestamp', 'message', 'trace', 'url', 'http', 'error', 'log', 'service', 'proc')
+                if h['_source'].get(k) is not None} for h in r['hits']['hits']]
+    if a.json:
+        print(json.dumps({'group': g, 'samples': samples}, ensure_ascii=False, indent=1))
+        return
+    print(f"# {g['title']}\n\n指紋 {g['fingerprint']}　服務 {g['service']}　等級 {g['level']}　狀態 {g['status']}")
+    print(f"次數 {g['count']}　首次 {local(g['first_seen'])}　最近 {local(g['last_seen'])}　版本 {', '.join(g['versions']) or '-'}")
+    if g.get('note') or g.get('commit'):
+        print(f"備註 {g.get('note') or '-'}　commit {g.get('commit') or '-'}")
+    for s in samples:
+        print(f"\n## {local(s['@timestamp'])}　trace {((s.get('trace') or {}).get('id')) or '-'}　logger {((s.get('log') or {}).get('logger')) or '-'}")
+        print(s.get('message', ''))
+        st = (s.get('error') or {}).get('stack_trace')
+        if st:
+            print('```\n' + '\n'.join(st.split('\n')[:40]) + '\n```')
+
+
+def cmd_trace(a):
+    r = es('POST', f'/{ALL_LOGS}/_search', {'size': 200, 'query': {'term': {'trace.id': a.trace_id}}, 'sort': [{'@timestamp': 'asc'}]})
+    rows = [h['_source'] for h in r['hits']['hits']]
+    if a.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=1))
+        return
+    if not rows:
+        print('（這個 trace id 沒有任何紀錄）')
+    for s in rows:
+        proc = '/' + s['proc'] if s.get('proc') else ''
+        print(f"{s['@timestamp']} {s['service']['name']}{proc} {s['log']['level']} {s.get('message', '')[:300]}")
+        st = (s.get('error') or {}).get('stack_trace')
+        if st:
+            print('    ' + '\n    '.join(st.split('\n')[:25]))
+
+
+def set_state(a, status):
+    fp = resolve_fp(a.fingerprint)
+    doc = {'fingerprint': fp, 'status': status, 'note': getattr(a, 'note', None), 'commit': getattr(a, 'commit', None),
+           'updated_at': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z',
+           'updated_by': os.environ.get('USER', 'unknown')}
+    if status == 'open':
+        es('DELETE', f'/{STATE}/_doc/{fp}?refresh=true', key='ES_STATE_API_KEY') if fp in states() else None
+    else:
+        es('PUT', f'/{STATE}/_doc/{fp}?refresh=true', doc, key='ES_STATE_API_KEY')
+    print(f'{fp} -> {status}')
+
+
+def health():
+    now = dt.datetime.now(dt.timezone.utc)
+    r = es('POST', f'/{ALL_LOGS}/_search', {'size': 0, 'aggs': {'s': {'terms': {'field': 'service.name', 'size': 50},
+                                                                        'aggs': {'last': {'max': {'field': '@timestamp'}}}}}})
+    last = {b['key']: b['last']['value_as_string'] for b in r['aggregations']['s']['buckets']}
+    rows = []
+    for svc, minutes in EXPECT.items():
+        ts = last.get(svc)
+        age = None if not ts else (now - dt.datetime.fromisoformat(ts.replace('Z', '+00:00'))).total_seconds() / 60
+        rows.append({'check': f'log:{svc}', 'ok': age is not None and age <= minutes,
+                     'detail': '沒有任何紀錄' if age is None else f'最近一筆 {local(ts)}（{int(age)} 分鐘前，容許 {minutes}）'})
+    for svc, hours in BACKUPS.items():
+        q = {'size': 1, 'sort': [{'@timestamp': 'desc'}], 'query': {'bool': {'filter': [{'term': {'service.name': svc}}],
+             'should': [{'term': {'event.action': 'backup_ok'}}, {'match_phrase': {'message': 'backup: wrote'}}], 'minimum_should_match': 1}}}
+        hits = es('POST', f'/{ALL_LOGS}/_search', q)['hits']['hits']
+        ts = hits[0]['_source']['@timestamp'] if hits else None
+        age = None if not ts else (now - dt.datetime.fromisoformat(ts.replace('Z', '+00:00'))).total_seconds() / 3600
+        rows.append({'check': f'backup:{svc}', 'ok': age is not None and age <= hours,
+                     'detail': '找不到成功的備份紀錄' if age is None else f'最近成功 {local(ts)}（{age:.1f} 小時前，容許 {hours}）'})
+    for name, url in (('site:/healthz', 'https://daywar.net/healthz'), ('site:/api/acct/v1/health', 'https://daywar.net/api/acct/v1/health'),
+                      ('site:/vers/', 'https://daywar.net/vers/'), ('site:/gomoku', 'https://daywar.net/gomoku')):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'daywar-obs-health/1 (monitor)'})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                rows.append({'check': name, 'ok': resp.status == 200, 'detail': f'HTTP {resp.status}'})
+        except Exception as e:  # noqa: BLE001 - any failure is the finding
+            rows.append({'check': name, 'ok': False, 'detail': type(e).__name__ + ' ' + str(getattr(e, 'code', ''))})
+    return rows
+
+
+def cmd_health(a):
+    rows = health()
+    if a.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=1))
+        return
+    for r in rows:
+        print(('OK  ' if r['ok'] else 'FAIL') + ' ' + r['check'] + '  ' + r['detail'])
+
+
+def cmd_report(a):
+    st = states()
+    window = f'{a.hours}h'
+    recent = with_status(groups(window), st)
+    life = lifetime([r['fingerprint'] for r in recent])
+    prev = {g['fingerprint']: g['count'] for g in groups(extra={'range': {'@timestamp': {'gte': f'now-{2 * a.hours}h', 'lt': f'now-{a.hours}h'}}})}
+    cutoff = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=a.hours)).strftime('%Y-%m-%dT%H:%M:%S')
+    new, recurring, rising, ongoing = [], [], [], []
+    for r in recent:
+        if r['status'] == 'ignored':
+            continue
+        lf = life.get(r['fingerprint'], {})
+        r['total'] = lf.get('total', r['count'])
+        before = prev.get(r['fingerprint'], 0)
+        if r['status'] == 'recurring':
+            recurring.append(r)
+        elif r['status'] == 'resolved':
+            continue
+        elif lf.get('first_seen', '') >= cutoff:
+            new.append(r)
+        elif r['count'] >= 5 and r['count'] >= 3 * max(before, 1):
+            r['previous'] = before
+            rising.append(r)
+        else:
+            ongoing.append(r)
+    checks = health()
+    failed = [c for c in checks if not c['ok']]
+    now = dt.datetime.now(TPE)
+    data = {'generated_at': now.isoformat(timespec='seconds'), 'window_hours': a.hours, 'new': new, 'recurring': recurring,
+            'rising': rising, 'ongoing': ongoing, 'health': checks}
+    md = [f'# DAYWAR 錯誤回報 {now.strftime("%Y-%m-%d %H:%M")}（最近 {a.hours} 小時）', '',
+          f'新出現 {len(new)}　復發 {len(recurring)}　次數上升 {len(rising)}　持續中 {len(ongoing)}　健康檢查未過 {len(failed)}', '']
+    for title, rows in (('新出現', new), ('復發（標為已處理後又出現）', recurring), ('次數上升', rising), ('持續中（未處理）', ongoing)):
+        md += [f'## {title}', '', table(rows), '']
+    md += ['## 健康檢查', ''] + [('- OK ' if c['ok'] else '- **未過** ') + c['check'] + '：' + c['detail'] for c in checks]
+    md += ['', '查看單一項目：`obs-issues show <指紋>`；處理完：`obs-issues resolve <指紋> --commit <sha>`。']
+    text = '\n'.join(md)
+    if a.out:
+        os.makedirs(a.out, exist_ok=True)
+        stamp = now.strftime('%Y%m%d-%H%M')
+        for name, content in ((stamp + '.md', text), (stamp + '.json', json.dumps(data, ensure_ascii=False, indent=1)),
+                              ('latest.md', text), ('latest.json', json.dumps(data, ensure_ascii=False, indent=1))):
+            with open(os.path.join(a.out, name), 'w', encoding='utf-8') as f:
+                f.write(content + '\n')
+        keep = sorted(f for f in os.listdir(a.out) if re.fullmatch(r'\d{8}-\d{4}\.(md|json)', f))
+        for old in keep[:-120]:  # 60 reports
+            os.remove(os.path.join(a.out, old))
+    print(json.dumps(data, ensure_ascii=False, indent=1) if a.json else text)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    p = sub.add_parser('list'); p.add_argument('--since', default='24h'); p.add_argument('--service'); p.add_argument('--level')
+    p.add_argument('--status', default='open', choices=['open', 'resolved', 'ignored', 'all']); p.add_argument('--json', action='store_true'); p.set_defaults(fn=cmd_list)
+    p = sub.add_parser('show'); p.add_argument('fingerprint'); p.add_argument('--samples', type=int, default=5); p.add_argument('--json', action='store_true'); p.set_defaults(fn=cmd_show)
+    p = sub.add_parser('trace'); p.add_argument('trace_id'); p.add_argument('--json', action='store_true'); p.set_defaults(fn=cmd_trace)
+    p = sub.add_parser('resolve'); p.add_argument('fingerprint'); p.add_argument('--commit'); p.add_argument('--note'); p.set_defaults(fn=lambda a: set_state(a, 'resolved'))
+    p = sub.add_parser('ignore'); p.add_argument('fingerprint'); p.add_argument('--note'); p.set_defaults(fn=lambda a: set_state(a, 'ignored'))
+    p = sub.add_parser('reopen'); p.add_argument('fingerprint'); p.set_defaults(fn=lambda a: set_state(a, 'open'))
+    p = sub.add_parser('report'); p.add_argument('--hours', type=int, default=24); p.add_argument('--out'); p.add_argument('--json', action='store_true'); p.set_defaults(fn=cmd_report)
+    p = sub.add_parser('health'); p.add_argument('--json', action='store_true'); p.set_defaults(fn=cmd_health)
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == '__main__':
+    main()
