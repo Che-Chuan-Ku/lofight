@@ -196,6 +196,9 @@ class SponsorApiTest {
         assertThat(anon.status()).isEqualTo(200);
         JsonNode d = anon.body().path("data");
         assertThat(d.path("enabled").asBoolean()).isTrue();
+        // ECPAY_DONATE_URL unset: AIO mode, no streamer link.
+        assertThat(d.path("mode").asText()).isEqualTo("AIO");
+        assertThat(d.path("donateUrl").isNull()).isTrue();
         assertThat(d.path("plans").findValuesAsText("id")).containsExactly("TWD_10", "TWD_50", "TWD_120", "TWD_200");
         assertThat(d.path("plans").findValues("amountTwd").stream().map(JsonNode::asInt)).containsExactly(10, 50, 120, 200);
         assertThat(d.path("me").isNull()).isTrue();

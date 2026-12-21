@@ -65,9 +65,15 @@ public class SponsorService {
     public record MySponsorship(int totalTwd, int sponsorTier) {
     }
 
-    /** GET /sponsor: plans are listed only when sponsorship is open; me is null when signed out. */
-    public record Status(boolean enabled, List<PlanView> plans, MySponsorship me) {
+    /**
+     * GET /sponsor: mode AIO (plans listed when open) or DONATE (streamer link donateUrl, no plans); me is null when
+     * signed out. donateUrl is null outside DONATE mode.
+     */
+    public record Status(boolean enabled, String mode, String donateUrl, List<PlanView> plans, MySponsorship me) {
     }
+
+    public static final String MODE_AIO = "AIO";
+    public static final String MODE_DONATE = "DONATE";
 
     public record Checkout(String action, String method, Map<String, String> fields) {
     }
@@ -81,11 +87,12 @@ public class SponsorService {
 
     public Status status(UUID accountIdOrNull) {
         boolean enabled = ecpay.isEnabled();
-        List<PlanView> plans = enabled
+        boolean donate = enabled && ecpay.isDonateMode();
+        List<PlanView> plans = enabled && !donate
                 ? sponsor.getPlans().stream().map(p -> new PlanView(p.getId(), p.getAmountTwd())).toList()
                 : List.of();
         MySponsorship me = accountIdOrNull == null ? null : mine(accountIdOrNull);
-        return new Status(enabled, plans, me);
+        return new Status(enabled, donate ? MODE_DONATE : MODE_AIO, donate ? ecpay.getDonateUrl() : null, plans, me);
     }
 
     public MySponsorship mine(UUID accountId) {
@@ -94,7 +101,7 @@ public class SponsorService {
     }
 
     /**
-     * Check order: plan id (act000 / act021) -> open (act020) -> open-order limit (act022) -> create. Rejected requests
+     * Check order: plan id (act000 / act021) -> open (act020) -> AIO mode (act023) -> open-order limit (act022) -> create. Rejected requests
      * write nothing. The caller is an active, signed-in account (checked by the controller).
      */
     public OrderCreated create(UUID accountId, String planId) {
@@ -105,6 +112,9 @@ public class SponsorService {
                 .orElseThrow(() -> new ApiException(ErrorCode.SPONSOR_INVALID_PLAN));
         if (!ecpay.isEnabled()) {
             throw new ApiException(ErrorCode.SPONSOR_NOT_OPEN);
+        }
+        if (ecpay.isDonateMode()) {
+            throw new ApiException(ErrorCode.SPONSOR_DONATE_MODE);
         }
         return tx.execute(status -> {
             // Serialize one account's order creation so the open-order limit cannot be raced.

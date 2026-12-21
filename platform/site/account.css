@@ -11,6 +11,12 @@
 .sc-header-actions.pf-acct { display: flex; }
 .pf-acct [hidden] { display: none !important; }
 
+/* Header sponsor link beside the login button / chip: a ghost button with the sponsor gold edge (the same gold as a paid
+   result), never filled, so it stays quieter than the page's primary actions. */
+.pf-sponsor { flex: none; padding: 0 16px; border-color: #d9b44a; }
+.pf-sponsor[aria-current="page"] { background: var(--sc-surface-2); }
+.pf-acct { min-width: 0; }
+
 /* Signed-in chip: avatar initial + nickname; opens a small menu. */
 .pf-acct__wrap { position: relative; }
 .pf-chip {
@@ -116,6 +122,7 @@
 @media (max-width: 479.98px) {
   .pf-auth-panel { padding: 20px 16px; }
   .pf-chip { max-width: 160px; }
+  .pf-sponsor, .pf-acct [data-acct-login] { padding: 0 14px; }
 }
 
 /* ---------- Sponsor page (/sponsor.html) and the home-page entry. Prefix pf-sp. ---------- */
@@ -127,6 +134,7 @@
 .pf-sp-panel h2 { margin: 0 0 8px; font: 900 20px/1.35 var(--sc-font-display); }
 .pf-sp-panel p { margin: 0 0 12px; color: var(--sc-text-2); }
 .pf-sp-panel p:last-child { margin-bottom: 0; }
+.pf-sp-panel p.field-error { color: var(--pf-error); }
 .pf-sp-icon { width: 32px; height: 32px; image-rendering: pixelated; vertical-align: middle; margin-right: 8px; }
 
 /* Result banner after coming back from ECPay. role="status"; colour is never the only signal (text says it). */
@@ -183,6 +191,19 @@
   background: var(--sc-surface-1); }
 .pf-sp-home p { margin: 0; color: var(--sc-text-2); font-size: 15px; }
 
+/* DONATE mode: the nickname to type on the ECPay page, inline rename, link to the streamer page (no href = blocked). */
+.pf-sp-nick {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 16px 0 4px; padding: 14px 16px; background: var(--sc-surface-2);
+  border: 1px solid var(--sc-line-strong); border-radius: var(--sc-r-md);
+}
+.pf-sp-nick__value { min-width: 0; overflow-wrap: anywhere; font: 900 24px/1.3 var(--sc-font-display); color: var(--sc-text); }
+.pf-sp-nick__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-sp-rename { margin: 16px 0 4px; }
+.pf-sp-panel p.pf-sp-warn { padding: 12px 14px; border-left: 3px solid #d9b44a; background: var(--sc-surface-2);
+  border-radius: var(--sc-r-sm); color: var(--sc-text); }
+.pf-sp-go { margin-top: 20px; }
+.pf-sp-go:not([href]) { opacity: .45; cursor: not-allowed; pointer-events: none; }
 @media (min-width: 480px) { .pf-sp-plans { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 479.98px) { .pf-sp-panel { padding: 20px 16px; } }
 @keyframes t2-glitch {

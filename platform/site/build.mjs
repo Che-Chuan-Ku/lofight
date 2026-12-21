@@ -110,17 +110,20 @@ function footerNav(file) {
 // Old links such as /#stage pointed at the game home; send them to the game now living under /vers/.
 const STAGE_JS = `<script>if (location.hash === '#stage') location.replace('/vers/#stage');</script>`;
 
-// Header: the wordmark and, on the right, the account slot. Static HTML holds only the low-key "登入" link (works
-// without JS); account-ui.js swaps in the nickname chip when signed in. The login page itself has no slot. No drawer.
-const ACCOUNT_SLOT = '<div class="sc-header-actions pf-acct" data-acct>'
-  + '<a class="sc-btn sc-btn--ghost" href="/login.html" data-acct-login>登入</a></div>';
+// Header: the wordmark and, on the right, the account slot. Static HTML holds the 贊助 link (site owner ruling: in
+// the header, right beside the nickname, signed in or out) and the low-key "登入" link (works without JS);
+// account-ui.js swaps in the nickname chip after them when signed in. The login page itself has no slot. No drawer.
+const headerSponsor = (file) => '<a class="sc-btn sc-btn--ghost pf-sponsor" href="/sponsor.html"'
+  + (file === 'sponsor.html' ? ' aria-current="page"' : '') + '>贊助</a>';
+const ACCOUNT_LOGIN = '<a class="sc-btn sc-btn--ghost" href="/login.html" data-acct-login>登入</a>';
+const accountSlot = (file) => '<div class="sc-header-actions pf-acct" data-acct>' + headerSponsor(file) + ACCOUNT_LOGIN + '</div>';
 function chrome(file, account) {
   const cur = file === '' ? ' aria-current="page"' : '';
   return `<a class="sc-skip" href="#main">跳到主要內容</a>
 <header class="sc-header">
   <div class="sc-header__inner">
     <a class="sc-brandmark" href="/"${cur} aria-label="DAYWAR 所有遊戲" title="所有遊戲">${SITE}</a>
-    ${account ? ACCOUNT_SLOT : ''}
+    ${account ? accountSlot(file) : ''}
   </div>
 </header>`;
 }
@@ -219,7 +222,9 @@ const SPONSOR_HOME = '<section class="pf-sp-home" aria-label="贊助">\n<p>喜�
 
 // Sponsor page. Static HTML: every state's panel, all hidden except the loading line; sponsor.js picks one.
 // Signed out -> sign-in link that returns here; closed (no merchant id) -> "not open"; signed in -> name preview and
-// plans; ?order= -> the order's result in the status line. No email, no amounts beyond the plans themselves.
+// plans (AIO mode) or the streamer-link panel (DONATE mode: nickname to type as the patron name, copy button, inline
+// rename when the nickname is a system default, link to ECPay in a new tab); ?order= -> the AIO order's result in the
+// status line. No email, no amounts beyond the plans themselves.
 function sponsorBody() {
   return `<div class="pf-sp" data-sp>
 <p class="pf-sp-result" data-sp-result role="status" aria-live="polite"></p>
@@ -246,6 +251,34 @@ function sponsorBody() {
 <button class="sc-btn sc-btn--primary sc-btn--block" id="sp-submit" type="submit">前往綠界付款</button>
 <p class="pf-sp-note">將開啟綠界（ECPay）付款頁面。贊助不會換成遊戲裡的金幣或道具。</p>
 </form>
+</section>
+<section class="pf-sp-panel" data-sp-donate hidden aria-labelledby="sp-donate-title">
+<h2 id="sp-donate-title"><img class="pf-sp-icon" src="${ASSETS}icon-sponsor-1x.png" srcset="${ASSETS}icon-sponsor-2x.png 2x" width="32" height="32" alt="">贊助前，先記住你的暱稱</h2>
+<p>在綠界贊助頁的「贊助者名稱」填上這個暱稱，一字不差，名框才會掛到你的帳號上。</p>
+<div class="pf-sp-nick">
+<span class="pf-sp-nick__value" data-sp-nick></span>
+<span class="pf-sp-nick__actions">
+<button class="sc-btn sc-btn--ghost" id="sp-copy" type="button">複製暱稱</button>
+<button class="sc-btn sc-btn--ghost" id="sp-rename-open" type="button" aria-expanded="false" aria-controls="sp-rename">改暱稱</button>
+</span>
+</div>
+<p class="pf-hint" data-sp-copied role="status" aria-live="polite"></p>
+<div class="pf-sp-rename" id="sp-rename" data-sp-rename hidden>
+<p class="pf-sp-warn" data-sp-default-warn hidden>這是系統給的預設暱稱，很多人都長這樣，綠界那邊認不出是你。先換一個自己的暱稱，再去贊助。</p>
+<form id="sp-nick-form" novalidate>
+<div class="pf-field">
+<label for="sp-nick-input">新暱稱</label>
+<input id="sp-nick-input" name="nickname" type="text" maxlength="12" autocomplete="nickname" aria-describedby="sp-nick-err sp-nick-help">
+<p class="pf-hint" id="sp-nick-help">最多 12 個字。站內每款遊戲的排行榜都會顯示這個暱稱。</p>
+<p class="field-error" id="sp-nick-err" role="alert"></p>
+</div>
+<button class="sc-btn sc-btn--primary" id="sp-nick-save" type="submit">儲存暱稱</button>
+</form>
+</div>
+<a class="sc-btn sc-btn--primary sc-btn--block pf-sp-go" id="sp-go" target="_blank" rel="noopener" role="link" aria-disabled="true">前往綠界贊助頁</a>
+<p class="field-error pf-form-error" id="sp-go-err" role="alert"></p>
+<p class="pf-sp-note">綠界（ECPay）贊助頁會在新分頁開啟。付款確認後名框才會掛上，可能要等你下一次進入遊戲時才會出現。贊助不會換成遊戲裡的金幣或道具。</p>
+<p class="pf-sp-note">暱稱和別人重複、或填錯時，名框不會自動掛上，可以透過<a class="sc-inline-link" href="/contact.html">聯絡我們</a>處理。</p>
 </section>
 </div>`;
 }
@@ -304,7 +337,7 @@ if (/即將推出|disabled/.test(idx)) throw new Error('index.html must not show
 for (const f of ['index.html', 'privacy.html', 'terms.html', 'contact.html', 'sponsor.html']) {
   const html = out[f];
   const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
-  if (!header.includes(ACCOUNT_SLOT)) throw new Error(f + ' header must carry the account slot with the login link');
+  if (!header.includes(accountSlot(f))) throw new Error(f + ' header must carry the account slot with the 贊助 and login links');
   if ((header.match(/登入/g) || []).length !== 1 || /<button|<input|<form/.test(header)) throw new Error(f + ' header: only the login link, no buttons or fields');
   if (f !== 'sponsor.html' && /<input|<form/.test(html)) throw new Error(f + ' must not carry a form or a field');
   if (!html.includes(scriptTag('account-ui.js'))) throw new Error(f + ' must load account-ui.js');
@@ -327,9 +360,10 @@ for (const f of ['index.html', 'privacy.html', 'terms.html', 'contact.html', 'sp
 }
 // Player-facing copy rules (CLAUDE.md, ECPay ruling D52): no tier adjectives, no ad-nudging words, and sponsorship is
 // never called buying / top-up / exchange / points. 贊助 itself may appear only on the sponsor page and its script, in
-// the footer link, the home-page strip and the shared client's messages; nowhere near ad code.
+// the header and footer links, the home-page strip and the shared client's messages; nowhere near ad code.
 const SPONSOR_OK = new Set(['sponsor.html', 'sponsor.js', 'account-client.js', 'terms.html', 'privacy.html', 'contact.html']);
 const FOOTER_SPONSOR = '<a href="/sponsor.html">贊助</a>';
+const HEADER_SPONSOR = headerSponsor('');
 for (const [f, text] of Object.entries({ ...out, ...SCRIPTS })) {
   if (!/\.(html|js)$/.test(f)) continue;
   const m = text.match(/經典|特殊|基本|進階|普通|困難|支持我們/);
@@ -338,8 +372,8 @@ for (const [f, text] of Object.entries({ ...out, ...SCRIPTS })) {
   const sp = (f === 'sponsor.html' || f === 'sponsor.js' ? text : SPONSOR_HOME).match(/購買|儲值|兌換|點數/);
   if (sp) throw new Error(f + ' sponsorship copy contains ' + sp[0]);
   if (SPONSOR_OK.has(f)) continue;
-  const rest = text.split(FOOTER_SPONSOR).join('').split(SPONSOR_HOME).join('');
-  if (/贊助/.test(rest)) throw new Error(f + ' mentions 贊助 outside the sponsor page, footer link and home strip');
+  const rest = text.split(FOOTER_SPONSOR).join('').split(SPONSOR_HOME).join('').split(HEADER_SPONSOR).join('');
+  if (/贊助/.test(rest)) throw new Error(f + ' mentions 贊助 outside the sponsor page, header and footer links and home strip');
 }
 for (const [f, text] of Object.entries(out)) {
   if (/贊助/.test(text) && /adsbygoogle|pagead|adBreak/.test(text)) throw new Error(f + ' puts 贊助 next to ad code');
@@ -348,8 +382,11 @@ for (const [f, text] of Object.entries(out)) {
 {
   const html = out['sponsor.html'] + SCRIPTS['sponsor.js'];
   if (/pwFHCqoQZGmho4w6|EkRm7iFT261dpevs|HashKey|HashIV/i.test(html)) throw new Error('sponsor page must not carry ECPay key material');
+  // DONATE mode: the streamer link is opened only after the host allow-list check, never with an opener.
+  if (!/const DONATE_HOSTS = \['p\.ecpay\.com\.tw', 'payment\.ecpay\.com\.tw'\]/.test(SCRIPTS['sponsor.js'])) throw new Error('sponsor.js must keep the donate host allow-list');
   if (/@[a-z0-9-]+\.[a-z]/i.test(out['sponsor.html'].replace(/https?:\/\/[^"']+/g, ''))) throw new Error('sponsor.html must not show an email address');
-  for (const s of ['href="/login.html?next=%2Fsponsor.html"', 'data-sp-off', 'data-sp-signed-out', 'data-sp-plans', 'data-sp-result', 'role="status"']) {
+  for (const s of ['href="/login.html?next=%2Fsponsor.html"', 'data-sp-off', 'data-sp-signed-out', 'data-sp-plans', 'data-sp-result', 'role="status"',
+    'data-sp-donate', 'id="sp-go" target="_blank" rel="noopener"', 'id="sp-nick-form"']) {
     if (!out['sponsor.html'].includes(s)) throw new Error('sponsor.html missing ' + s);
   }
   if (!idx.includes('href="/sponsor.html"')) throw new Error('index.html must link to the sponsor page');

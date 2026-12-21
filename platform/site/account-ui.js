@@ -1,5 +1,6 @@
 // Platform header account slot: "登入" ghost button when signed out, nickname chip (menu: 修改暱稱 / 登出) when signed in.
-// The static HTML carries only the login link (works without JS); the chip and the nickname dialog are built here.
+// The static HTML carries the sponsor link and the login link (both work without JS); the chip (appended after them,
+// so the sponsor link sits right beside it) and the nickname dialog are built here.
 import * as acct from './account-client.js';
 
 const slot = document.querySelector('[data-acct]');

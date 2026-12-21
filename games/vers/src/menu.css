@@ -161,6 +161,13 @@
 /* ---------- Home (= existing #overlay intro) ---------- */
 .v19 .topbar { height: var(--header-h); flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-3); margin-top: var(--space-1); }
 .v19 .acct { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); font-weight: var(--weight-bold); text-shadow: var(--text-shadow-soft); }
+/* Topbar: the account side may shrink (the nickname truncates) so the coin chip and the sponsor link always fit */
+.v19 .acct { min-width: 0; flex: 0 1 auto; }
+.v19 .acct .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v19 .acct > .btn-ghost, .v19 .topright { flex: none; }
+/* Sponsor link beside the nickname / 登入: a ghost button with the gold edge of the shop's sponsor card */
+.v19 a.sponsor-link { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 6px 12px;
+  border-color: var(--gold); color: var(--color-text); text-decoration: none; text-shadow: none; }
 .v19 .hero { text-align: center; }
 .v19 .hero h1 { margin: var(--space-4) 0 6px; font: var(--text-4xl) var(--font-display); line-height: var(--leading-tight); color: var(--color-accent); text-shadow: var(--text-shadow-title); }
 .v19 .hero p { margin: 0; font-size: var(--text-base); line-height: var(--leading-relaxed); text-shadow: var(--text-shadow-soft); }

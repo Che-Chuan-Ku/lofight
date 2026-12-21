@@ -52,13 +52,16 @@ services:
       ACCOUNT_COOKIE_SECURE: "false"
       ACCOUNT_ALLOWED_ORIGINS: http://localhost:8088
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      # Sponsorship (ECPay AIO). LOCAL ONLY: the public ECPay stage test merchant (https://developers.ecpay.com.tw/2856/).
+      # Sponsorship (ECPay AIO or streamer link). LOCAL ONLY: the public ECPay stage test merchant (https://developers.ecpay.com.tw/2856/).
       # ECPAY_MERCHANT_ID= (set but empty) closes sponsorship. ECPay cannot reach localhost, so callbacks must be posted by hand.
       ECPAY_ENV: ${ECPAY_ENV:-stage}
       ECPAY_ALLOW_TEST_MERCHANT: ${ECPAY_ALLOW_TEST_MERCHANT:-true}
       ECPAY_MERCHANT_ID: ${ECPAY_MERCHANT_ID-3002607}
       ECPAY_HASH_KEY: ${ECPAY_HASH_KEY-pwFHCqoQZGmho4w6}
       ECPAY_HASH_IV: ${ECPAY_HASH_IV-EkRm7iFT261dpevs}
+      # ECPay streamer payment link: set (https on p.ecpay.com.tw / payment.ecpay.com.tw) = DONATE mode, empty = AIO.
+      # Notifications are posted by hand locally (to /api/acct/v1/ecpay/donate-notify or the old /api/csg/v1/ path).
+      ECPAY_DONATE_URL: ${ECPAY_DONATE_URL:-}
       APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:-http://localhost:8088}
     volumes:
       - ./platform/account/dev:/run/dev-keys:ro

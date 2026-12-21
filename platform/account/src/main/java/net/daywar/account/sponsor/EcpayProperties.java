@@ -9,8 +9,9 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * ECPay AIO settings (ported from DAYWAR ver.S, donate-link mode removed). Sponsorship is open only when a merchant id
- * is configured. Credentials come from environment variables only; this class deliberately has no toString so they
+ * ECPay settings (ported from DAYWAR ver.S). Sponsorship is open only when a merchant id is configured. Two modes:
+ * AIO (preset plans, order created here) and DONATE (ECPAY_DONATE_URL set: the sponsor page opens the ECPay streamer
+ * payment link and the notification is matched to an account by the patron name). Credentials come from environment variables only; this class deliberately has no toString so they
  * can never reach a log line.
  */
 @ConfigurationProperties(prefix = "ecpay")
@@ -20,6 +21,8 @@ public class EcpayProperties implements InitializingBean {
     public static final String PUBLIC_TEST_MERCHANT_ID = "3002607";
     public static final String PUBLIC_TEST_HASH_KEY = "pwFHCqoQZGmho4w6";
     public static final String PUBLIC_TEST_HASH_IV = "EkRm7iFT261dpevs";
+    /** Hosts the streamer payment link may live on (same allow-list as the sponsor page). */
+    public static final Set<String> DONATE_HOSTS = Set.of("p.ecpay.com.tw", "payment.ecpay.com.tw");
 
     /** No default on purpose: a missing ECPAY_ENV must fail startup instead of silently meaning stage. */
     private String env;
@@ -36,6 +39,11 @@ public class EcpayProperties implements InitializingBean {
     private String aioPath = "/Cashier/AioCheckOut/V5";
     private String queryPath = "/Cashier/QueryTradeInfo/V5";
     private String ignorePayment = "Credit#ApplePay#CVS#BARCODE#BNPL#WeiXin";
+    /**
+     * ECPay streamer payment link (ECPAY_DONATE_URL). Non-empty = donation mode: the sponsor page opens this link and AIO
+     * order creation is refused. Notifications still need merchant id and keys (decryption / CheckMacValue).
+     */
+    private String donateUrl = "";
     private int atmExpireDays = 1;
     private boolean orderResultEnabled = true;
     private Duration queryMinInterval = Duration.ofMinutes(10);
@@ -58,6 +66,10 @@ public class EcpayProperties implements InitializingBean {
      */
     public boolean acceptsSimulatedPayments() {
         return allowTestMerchant && !isProd();
+    }
+
+    public boolean isDonateMode() {
+        return donateUrl != null && !donateUrl.isBlank();
     }
 
     public boolean isProd() {
@@ -95,6 +107,24 @@ public class EcpayProperties implements InitializingBean {
             if (baseUrl() == null || baseUrl().isBlank()) {
                 throw new IllegalStateException("ecpay.base-urls." + env + " is required");
             }
+        }
+        if (isDonateMode()) {
+            if (!isEnabled()) {
+                throw new IllegalStateException("ecpay.donate-url (ECPAY_DONATE_URL) requires ecpay.merchant-id, "
+                        + "hash-key and hash-iv (needed to verify and decrypt notifications)");
+            }
+            URI uri;
+            try {
+                uri = URI.create(donateUrl.trim());
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalStateException("ecpay.donate-url is not a valid URL");
+            }
+            if (!"https".equals(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null
+                    || uri.getPort() != -1 || !DONATE_HOSTS.contains(uri.getHost())) {
+                throw new IllegalStateException("ecpay.donate-url must be an https URL on p.ecpay.com.tw or "
+                        + "payment.ecpay.com.tw");
+            }
+            donateUrl = donateUrl.trim();
         }
         if (publicBaseUrl == null || !(publicBaseUrl.startsWith("https://")
                 || (!isProd() && publicBaseUrl.startsWith("http://")))) {
@@ -205,6 +235,14 @@ public class EcpayProperties implements InitializingBean {
 
     public void setQueryPath(String queryPath) {
         this.queryPath = queryPath;
+    }
+
+    public String getDonateUrl() {
+        return donateUrl;
+    }
+
+    public void setDonateUrl(String donateUrl) {
+        this.donateUrl = donateUrl == null ? "" : donateUrl;
     }
 
     public String getIgnorePayment() {

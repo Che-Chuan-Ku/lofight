@@ -8,7 +8,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * D50: startup checks of the ECPay settings (ported from DAYWAR ver.S; donate-link mode retired).
+ * D50: startup checks of the ECPay settings (ported from DAYWAR ver.S, including the donate-link mode).
  */
 class EcpayPropertiesTest {
 
@@ -149,6 +149,37 @@ class EcpayPropertiesTest {
         p.setHashKey("realKey");
         p.setHashIv("realIv");
         assertThatThrownBy(p::afterPropertiesSet).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void donateUrlSwitchesToDonateModeOnlyOnAnEcpayHttpsHost() {
+        EcpayProperties p = valid();
+        assertThat(p.isDonateMode()).isFalse();
+        p.setDonateUrl("  https://p.ecpay.com.tw/43C219A  ");
+        assertThatCode(p::afterPropertiesSet).doesNotThrowAnyException();
+        assertThat(p.isDonateMode()).isTrue();
+        assertThat(p.getDonateUrl()).isEqualTo("https://p.ecpay.com.tw/43C219A");
+        for (String bad : new String[] { "http://p.ecpay.com.tw/x", "https://evil.example/x", "https://p.ecpay.com.tw.evil/x",
+                "https://user@p.ecpay.com.tw/x", "https://p.ecpay.com.tw:8443/x", "not a url" }) {
+            EcpayProperties q = valid();
+            q.setDonateUrl(bad);
+            assertThatThrownBy(q::afterPropertiesSet).as(bad).isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("donate-url");
+        }
+        EcpayProperties ok = valid();
+        ok.setDonateUrl("https://payment.ecpay.com.tw/Broadcaster/Donate/ABC");
+        assertThatCode(ok::afterPropertiesSet).doesNotThrowAnyException();
+    }
+
+    @Test
+    void donateUrlWithoutMerchantFailsStartup() {
+        EcpayProperties p = valid();
+        p.setMerchantId("");
+        p.setDonateUrl("https://p.ecpay.com.tw/43C219A");
+        assertThatThrownBy(p::afterPropertiesSet).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ECPAY_DONATE_URL");
+        p.setDonateUrl(null);
+        assertThat(p.isDonateMode()).isFalse();
     }
 
     @Test

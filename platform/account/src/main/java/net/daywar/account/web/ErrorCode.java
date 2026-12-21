@@ -26,6 +26,8 @@ public enum ErrorCode {
     SPONSOR_NOT_OPEN("act020", HttpStatus.FORBIDDEN, "贊助尚未開放"),
     SPONSOR_INVALID_PLAN("act021", HttpStatus.BAD_REQUEST, "請選擇贊助方案"),
     SPONSOR_TOO_MANY_OPEN_ORDERS("act022", HttpStatus.TOO_MANY_REQUESTS, "未完成的贊助單過多，請稍後再試"),
+    /** DONATE mode (ECPAY_DONATE_URL set): sponsorship goes through the ECPay streamer link, not through orders. */
+    SPONSOR_DONATE_MODE("act023", HttpStatus.CONFLICT, "贊助方式已更新，請重新整理頁面"),
     INTERNAL("act099", HttpStatus.INTERNAL_SERVER_ERROR, "系統忙碌中，請稍後再試");
 
     private final String code;

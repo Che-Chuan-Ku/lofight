@@ -5,7 +5,7 @@ import { TierBadge, BuffMark, LinktreeMark } from '../components/ui/Icons.jsx';
 import { getMyProgress } from '../lib/api/index.js';
 import { updateNickname } from '../lib/session.js';
 import { lockLine, nicknameError, NETWORK_MSG, LOGIN_PROMPT } from '../lib/labels.js';
-import { APP_VERSION, LINKTREE_URL } from '../config.js';
+import { APP_VERSION, LINKTREE_URL, SPONSOR_URL } from '../config.js';
 
 // The nickname is platform-wide (SSO phase 2): saved on the platform account, then the game reads it back.
 // Signed out the field is read-only with a sign-in hint.
@@ -68,11 +68,16 @@ export default function HomePage({ session, progress, coins, loadError, onRetry,
   return (
     <div className="page menu enter">
       <div className="topbar">
-        {member ? (
-          <div className="acct"><span className="who">{progress ? progress.nickname + ' 已登入' : '已登入'}</span><button type="button" className="btn-ghost sm" ref={logoutBtn} onClick={() => setDialog(true)}>登出</button></div>
-        ) : session && session.ready ? (
-          <button type="button" className="btn-ghost sm" onClick={onLogin}>登入</button>
-        ) : <span className="slot44" aria-hidden="true" />}
+        {/* Site owner ruling: 贊助 sits right beside the nickname / 登入, in both states; same-tab link to the platform
+            page, which handles sign-in itself */}
+        <div className="acct">
+          <a className="btn-ghost sm sponsor-link" href={SPONSOR_URL}>贊助</a>
+          {member ? (
+            <><span className="who">{progress ? progress.nickname + ' 已登入' : '已登入'}</span><button type="button" className="btn-ghost sm" ref={logoutBtn} onClick={() => setDialog(true)}>登出</button></>
+          ) : session && session.ready ? (
+            <button type="button" className="btn-ghost sm" onClick={onLogin}>登入</button>
+          ) : <span className="slot44" aria-hidden="true" />}
+        </div>
         <div className="topright">
           {/* D36: secondary entry next to the coin chip; mark <= 70% of the chip height, 44px hit area */}
           <a className="lt" href={LINKTREE_URL} target="_blank" rel="noopener noreferrer" aria-label="Linktree"><LinktreeMark size={24} /></a>

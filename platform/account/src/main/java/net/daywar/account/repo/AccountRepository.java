@@ -3,6 +3,7 @@ package net.daywar.account.repo;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -75,6 +76,19 @@ public class AccountRepository {
 
     public void touchLogin(UUID id, Instant now) {
         jdbc.update("UPDATE accounts SET last_login_at = ? WHERE id = ?", ts(now), id);
+    }
+
+    /** Id and nickname of one active account (donation matching). */
+    public record NicknameRow(UUID id, String nickname) {
+    }
+
+    /**
+     * Every active account's nickname. The donation matcher compares them in Java with NicknameRules.normalize (NFKC),
+     * which PostgreSQL's lower() does not reproduce exactly.
+     */
+    public List<NicknameRow> findActiveNicknames() {
+        return jdbc.query("SELECT id, nickname FROM accounts WHERE status = 'active'",
+                (rs, i) -> new NicknameRow(rs.getObject("id", UUID.class), rs.getString("nickname")));
     }
 
     public void updateNickname(UUID id, String nickname) {

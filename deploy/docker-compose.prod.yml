@@ -16,8 +16,10 @@ services:
     environment:
       PORT: "10000"
       VERS_UPSTREAM: http://vers:8080
-      # No ACCOUNT_UPSTREAM here: /api/acct/** never reaches this nginx in production (the edge gateway routes it to
-      # the account container), and going through nginx would hide the client address from the rate limits.
+      # /api/acct/** never reaches this nginx in production (the edge gateway routes it to the account container, so
+      # the rate limits see the client address). ACCOUNT_UPSTREAM is needed only for the legacy ECPay streamer
+      # notify URL /api/csg/v1/ecpay/donate-notify, which nginx rewrites to the account service (DONATE mode).
+      ACCOUNT_UPSTREAM: http://account:8080
       ADSENSE_PUBLISHER_ID: ${ADSENSE_PUBLISHER_ID:-}
       # Rendered into /login.html at start-up; empty = no Google button.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -79,13 +81,16 @@ services:
       ACCOUNT_JWT_ISSUER: ${ACCOUNT_JWT_ISSUER:-daywar.net}
       ACCOUNT_ALLOWED_ORIGINS: ${ACCOUNT_ALLOWED_ORIGINS:-https://daywar.net,https://www.daywar.net}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      # Sponsorship (ECPay AIO, moved here from the game 2026-12-15). Empty merchant id = sponsorship closed.
+      # Sponsorship (ECPay, moved here from the game 2026-12-15). Empty merchant id = sponsorship closed.
       ECPAY_ENV: ${ECPAY_ENV:-prod}
       # Must stay false in production: true would accept the public test merchant / SimulatePaid.
       ECPAY_ALLOW_TEST_MERCHANT: "false"
       ECPAY_MERCHANT_ID: ${ECPAY_MERCHANT_ID:-}
       ECPAY_HASH_KEY: ${ECPAY_HASH_KEY:-}
       ECPAY_HASH_IV: ${ECPAY_HASH_IV:-}
+      # ECPay streamer payment link. Set = DONATE mode (sponsor page opens this link; the notification is matched to the
+      # account by nickname). Empty = AIO mode. Requires merchant id and keys.
+      ECPAY_DONATE_URL: ${ECPAY_DONATE_URL:-}
       # Origin used in ReturnURL / PaymentInfoURL / OrderResultURL / ClientBackURL.
       APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:?set APP_PUBLIC_BASE_URL in deploy/.env}
       JAVA_OPTS: ${ACCOUNT_JAVA_OPTS:--Xmx192m -Xss512k -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC}

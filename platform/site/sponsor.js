@@ -1,6 +1,11 @@
-// Sponsor page (/sponsor.html): pick a plan -> form POST to ECPay -> ECPay sends the browser back here with
-// ?order=<MerchantTradeNo> and the page shows that order's result. Signed-out visitors get a sign-in link that returns
-// here. Sponsorship is bound to the platform account; the game frames follow the token claim sponsorTier.
+// Sponsor page (/sponsor.html). Two modes, chosen by the account service (GET /sponsor -> mode):
+// - AIO: pick a plan -> form POST to ECPay -> ECPay sends the browser back here with ?order=<MerchantTradeNo> and the
+//   page shows that order's result.
+// - DONATE: the ECPay streamer payment link opens in a new tab; the sponsor types their platform nickname as the patron
+//   name and the service matches the notification to the account by that nickname. A system default nickname
+//   ("勇者" + 3 digits) identifies nobody, so the link stays blocked until the player renames inline (PATCH /me).
+// Signed-out visitors get a sign-in link that returns here. Sponsorship is bound to the platform account; the game
+// frames follow the token claim sponsorTier.
 import * as acct from './account-client.js';
 
 // One line per plan id (account service sponsor.plans); an unknown id shows only its amount.
@@ -11,6 +16,11 @@ const LINES = {
   TWD_200: '你的 Token，會變成下一款遊戲。'
 };
 const ORDER = /^DW[0-9A-Z]{18}$/;
+// The streamer link may only be opened when it is https on an ECPay payment host (no credentials, no port).
+const DONATE_HOSTS = ['p.ecpay.com.tw', 'payment.ecpay.com.tw'];
+// Same rule as the account service (NicknameRules): NFKC, trim, lower case; default = "勇者" + exactly 3 digits.
+const DEFAULT_NAME = /^勇者[0-9]{3}$/;
+const RECHECK_MS = 30 * 1000;
 const POLL_MS = 3000;
 const POLL_MAX = 10;
 
@@ -21,7 +31,8 @@ const panels = {
   off: $('[data-sp-off]'),
   signedOut: $('[data-sp-signed-out]'),
   me: $('[data-sp-me]'),
-  plans: $('[data-sp-plans]')
+  plans: $('[data-sp-plans]'),
+  donate: $('[data-sp-donate]')
 };
 const result = $('[data-sp-result]');
 const planList = $('[data-sp-plan-list]');
@@ -116,11 +127,139 @@ form.addEventListener('submit', async (e) => {
     goToEcpay(order.checkout);
   } catch (err) {
     setBusy(false);
-    formError.textContent = err instanceof acct.AccountError ? acct.describeError(err) : '系統忙碌中，請稍後再試。';
+    if (err instanceof acct.AccountError && err.code === 'act023') formError.textContent = '贊助方式已更新，請重新整理頁面。';
+    else formError.textContent = err instanceof acct.AccountError ? acct.describeError(err) : '系統忙碌中，請稍後再試。';
   }
 });
 // Coming back with the browser's back button from ECPay restores this page from the bfcache: reset the button.
 window.addEventListener('pageshow', (e) => { if (e.persisted) setBusy(false); });
+
+// ---- DONATE mode ------------------------------------------------------------------------------------------------
+
+const nickValue = $('[data-sp-nick]');
+const copyBtn = $('#sp-copy');
+const copied = $('[data-sp-copied]');
+const renameBox = $('[data-sp-rename]');
+const renameOpen = $('#sp-rename-open');
+const defaultWarn = $('[data-sp-default-warn]');
+const nickForm = $('#sp-nick-form');
+const nickInput = $('#sp-nick-input');
+const nickErr = $('#sp-nick-err');
+const nickSave = $('#sp-nick-save');
+const goLink = $('#sp-go');
+const goErr = $('#sp-go-err');
+let donateUrl = null;
+let mode = null;
+
+function donateUrlAllowed(url) {
+  if (typeof url !== 'string') return false;
+  let u;
+  try { u = new URL(url); } catch (err) { return false; }
+  return u.protocol === 'https:' && DONATE_HOSTS.includes(u.hostname) && !u.username && !u.password && !u.port;
+}
+
+const isDefaultName = (name) => DEFAULT_NAME.test(String(name || '').normalize('NFKC').trim().toLowerCase());
+
+function setRenameOpen(open) {
+  renameBox.hidden = !open;
+  renameOpen.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+/** Nickname line, rename box and the link state follow the current account. */
+function renderDonate(account) {
+  const nickname = account ? account.nickname : '';
+  const blocked = !nickname || isDefaultName(nickname);
+  nickValue.textContent = nickname;
+  copyBtn.hidden = blocked;
+  defaultWarn.hidden = !blocked;
+  // A default name must be changed first: the rename box stays open and cannot be closed.
+  renameOpen.hidden = blocked;
+  if (blocked) setRenameOpen(true);
+  const usable = !blocked && donateUrlAllowed(donateUrl);
+  if (usable) {
+    goLink.href = donateUrl;
+    goLink.removeAttribute('aria-disabled');
+  } else {
+    goLink.removeAttribute('href');
+    goLink.setAttribute('aria-disabled', 'true');
+  }
+  goErr.textContent = !blocked && !donateUrlAllowed(donateUrl) ? '贊助頁面暫時打不開，請稍後再試。' : '';
+}
+
+copyBtn.addEventListener('click', async () => {
+  const text = nickValue.textContent;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch (err) {
+    // Clipboard API refused (permissions, old browser): select the text so a manual copy is one keystroke away.
+    const range = document.createRange();
+    range.selectNodeContents(nickValue);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+  copied.textContent = ok ? '已複製「' + text + '」。' : '已選取暱稱，請手動複製。';
+});
+
+renameOpen.addEventListener('click', () => {
+  const open = renameBox.hidden;
+  setRenameOpen(open);
+  if (open) {
+    nickInput.value = nickValue.textContent;
+    nickInput.focus();
+  }
+});
+
+nickForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  nickErr.textContent = '';
+  nickInput.removeAttribute('aria-invalid');
+  const next = nickInput.value.trim();
+  if (!next) {
+    nickErr.textContent = '暱稱需為 1 到 12 個字。';
+    nickInput.setAttribute('aria-invalid', 'true');
+    return;
+  }
+  if (isDefaultName(next)) {
+    nickErr.textContent = '這個暱稱和系統預設暱稱太像了，換一個吧。';
+    nickInput.setAttribute('aria-invalid', 'true');
+    return;
+  }
+  nickSave.classList.add('is-loading');
+  nickSave.setAttribute('aria-busy', 'true');
+  try {
+    const account = await acct.updateNickname(next);
+    nickInput.value = '';
+    copied.textContent = '暱稱已改成「' + account.nickname + '」。';
+    renderDonate(account);
+    setRenameOpen(false);
+    renameOpen.focus();
+  } catch (err) {
+    nickErr.textContent = err instanceof acct.AccountError ? acct.describeError(err) : '系統忙碌中，請稍後再試。';
+    nickInput.setAttribute('aria-invalid', 'true');
+  } finally {
+    nickSave.classList.remove('is-loading');
+    nickSave.removeAttribute('aria-busy');
+  }
+});
+
+// Guard the link once more at click time (the attribute could have been tampered with in the page).
+goLink.addEventListener('click', (e) => {
+  if (!goLink.href || goLink.getAttribute('aria-disabled') === 'true' || !donateUrlAllowed(goLink.href)) {
+    e.preventDefault();
+  }
+});
+
+// Back from the ECPay tab: renew the token (rate-limited) so a confirmed sponsorship shows its frame here.
+let lastRecheck = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || mode !== 'DONATE' || !acct.getState().loggedIn) return;
+  if (Date.now() - lastRecheck < RECHECK_MS) return;
+  lastRecheck = Date.now();
+  acct.refresh().catch(() => { /* the next renewal picks it up */ });
+});
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fmtDate = (iso) => {
@@ -179,8 +318,13 @@ async function start() {
     return;
   }
   renderMe(state.account);
+  mode = status.enabled ? status.mode : null;
   if (!status.enabled) {
     show(['me', 'off']);
+  } else if (status.mode === 'DONATE') {
+    donateUrl = status.donateUrl;
+    renderDonate(state.account);
+    show(['me', 'donate']);
   } else {
     renderPlans(status.plans);
     show(['me', 'plans']);
@@ -196,7 +340,10 @@ let followed = false;
 let lastLoggedIn = null;
 acct.onChange((s) => {
   if (s.loggedIn !== lastLoggedIn) { lastLoggedIn = s.loggedIn; start(); return; }
-  if (s.loggedIn) renderMe(s.account);
+  if (s.loggedIn) {
+    renderMe(s.account);
+    if (mode === 'DONATE') renderDonate(s.account);
+  }
 });
 root.dataset.ready = 'true';
 start();

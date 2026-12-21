@@ -1,8 +1,6 @@
 package net.daywar.account.service;
 
 import java.nio.charset.StandardCharsets;
-import java.text.Normalizer;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -43,7 +41,6 @@ public class AccountService {
     private static final int EMAIL_MAX = 254;
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final Set<String> GOOGLE_ISSUERS = Set.of("accounts.google.com", "https://accounts.google.com");
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final AccountRepository accounts;
     private final RefreshTokenService refreshTokens;
@@ -257,7 +254,7 @@ public class AccountService {
     }
 
     static String defaultNickname() {
-        return "勇者" + String.format(Locale.ROOT, "%03d", RANDOM.nextInt(1000));
+        return NicknameRules.newDefaultName();
     }
 
     static String normalizeEmail(String raw) {
@@ -321,7 +318,7 @@ public class AccountService {
 
     /** NFKC + lower case, so full-width or upper-case variants of a banned word still match. */
     private static String fold(String value) {
-        return Normalizer.normalize(value, Normalizer.Form.NFKC).strip().toLowerCase(Locale.ROOT);
+        return NicknameRules.normalize(value);
     }
 
     /**

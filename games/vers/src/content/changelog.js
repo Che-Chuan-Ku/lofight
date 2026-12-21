@@ -4,6 +4,14 @@
 // The page shows at most 20 lines (oldest drop first).
 export const CHANGELOG = [
   {
+    version: '19.3.10',
+    date: '2026-12-21',
+    items: [
+      '贊助改走綠界的贊助頁。記得填上你的暱稱，一字不差，名框才找得到主人。',
+      '贊助的入口搬到最上面，就在你的名字旁邊。'
+    ]
+  },
+  {
     version: '19.3.9',
     date: '2026-12-15',
     items: [

@@ -75,6 +75,18 @@ server {
         proxy_intercept_errors on;
         error_page 502 503 504 = @page_503;
     }
+    # Legacy ECPay streamer-donation ReturnURL: the ECPay back office still posts to the game's old path. Sponsorship now
+    # lives in the account service (DONATE mode), so this exact path is rewritten to its notify endpoint; the rest of
+    # /api/csg/v1/ stays with the game. Exact match wins over the prefix block below. Production: the edge gateway sends
+    # /api/csg/** here, so ACCOUNT_UPSTREAM must be set on this container (deploy/docker-compose.prod.yml).
+    location = /api/csg/v1/ecpay/donate-notify {
+        set $upstream "${ACCOUNT_UPSTREAM}";
+        include /etc/nginx/snippets/proxy.conf;
+        rewrite ^ /api/acct/v1/ecpay/donate-notify break;
+        proxy_pass $upstream;
+        proxy_intercept_errors on;
+        error_page 502 504 = @api_503;
+    }
     location /api/csg/v1/ {
         set $upstream "${VERS_UPSTREAM}";
         include /etc/nginx/snippets/proxy.conf;
@@ -85,7 +97,8 @@ server {
 
     # ---- Platform account service ----------------------------------------------------------------------------
     # Production: the edge gateway routes /api/acct/** directly to the account container (gateway/sites/daywar.json),
-    # so this block only serves the local compose stack (ACCOUNT_UPSTREAM=http://account:8080). nginx appends the
+    # so this block only serves the local compose stack (ACCOUNT_UPSTREAM=http://account:8080). In production
+    # ACCOUNT_UPSTREAM is used only by the legacy donate-notify location above. nginx appends the
     # connecting address to X-Forwarded-For (proxy.conf); the account service trusts only the right-most entry.
     location /api/acct/ {
         set $upstream "${ACCOUNT_UPSTREAM}";
