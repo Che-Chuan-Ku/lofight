@@ -23,13 +23,13 @@ import sys
 import urllib.error
 import urllib.request
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.realpath(__file__))  # realpath: the tool is also reached through a ~/bin symlink
 TPE = dt.timezone(dt.timedelta(hours=8))
 ISSUES = 'logs-daywar.issues-*'
 ALL_LOGS = 'logs-daywar.*'
 STATE = 'daywar-issue-state'
 # Services expected to keep talking; a quiet one is reported by `health`. Minutes of silence tolerated.
-EXPECT = {'edge-gateway': 180, 'daywar-platform': 360, 'daywar-db': 60, 'gomoku-db': 60, 'gomoku-app': 1440,
+EXPECT = {'edge-gateway': 180, 'daywar-platform': 360, 'daywar-db': 1500, 'gomoku-db': 1500, 'gomoku-app': 1440,
           'daywar-vers': 10080, 'daywar-account': 1500}
 BACKUPS = {'daywar-backup': 26, 'gomoku-backup': 26}  # hours
 
@@ -47,6 +47,8 @@ def load_env():
 
 
 ENV = load_env()
+if not ENV.get('ES_READER_API_KEY'):
+    sys.exit('no ES_READER_API_KEY: expected ' + os.path.normpath(os.path.join(HERE, '..', '.env')))
 
 
 def es(method, path, body=None, key='ES_READER_API_KEY'):

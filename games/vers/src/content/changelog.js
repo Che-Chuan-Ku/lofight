@@ -4,6 +4,13 @@
 // The page shows at most 20 lines (oldest drop first).
 export const CHANGELOG = [
   {
+    version: '19.3.12',
+    date: '2026-12-22',
+    items: [
+      '現在數得出有幾個人來挑戰了。只數人頭，不記名字。'
+    ]
+  },
+  {
     version: '19.3.11',
     date: '2026-12-21',
     items: [

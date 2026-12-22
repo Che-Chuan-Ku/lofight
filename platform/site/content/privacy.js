@@ -6,7 +6,7 @@ import { LINKTREE_URL, CONTACT_EMAIL, ADS_SETTINGS_URL, GOOGLE_ADS_POLICY_URL } 
 export const PRIVACY = {
   title: '隱私權政策',
   description: 'DAYWAR 隱私權政策：Google 廣告與 Cookie、如何關閉個人化廣告、註冊帳號與使用 Google 登入時保存的資料與用途、贊助時保存的資料、未登入時不保存資料。',
-  updated: '2026-12-21',
+  updated: '2026-12-22',
   sections: [
     {
       h: '適用範圍',
@@ -64,7 +64,8 @@ export const PRIVACY = {
     {
       h: '未登入時',
       blocks: [
-        '未登入時，遊戲不會在你的裝置上保存進度，也不會產生識別碼。這一局的成績不會被記錄。'
+        '未登入時，遊戲不會在你的裝置上保存進度，也不會產生識別碼。這一局的成績不會被記錄。',
+        '為了知道遊戲有沒有人在玩，一局開始與結束時，遊戲會各送出一個計數訊號。訊號不含帳號、成績或任何識別碼，登入與否都一樣。'
       ]
     },
     {

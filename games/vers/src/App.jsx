@@ -15,6 +15,7 @@ import LeaderboardPage from './pages/LeaderboardPage.jsx';
 import { getMyProgress, getMyWallet, createRun, settleRun } from './lib/api/index.js';
 import { initSession, login, logout, subscribe, getSession } from './lib/session.js';
 import { buildSettlement } from './lib/settlement.js';
+import { playSignal } from './lib/playSignal.js';
 import { pendingSeasonNotice, markSeasonNoticeShown } from './lib/seasonNotice.js';
 import { nextGoal, LOGIN_PROMPT } from './lib/labels.js';
 import { TILES_DATA_URI } from './game/tiles.js';
@@ -84,6 +85,7 @@ export default function App() {
     start({ tier, buff });              // engine first: its phase leaves 'end' in the same render as the screen switch
     setRun({ runId, tier, buff, status: 'playing', signedOut });
     setScreen('game');
+    playSignal('start');
   };
   const startBronze = async () => {
     if (starting) return;
@@ -113,7 +115,7 @@ export default function App() {
   };
   // same run, no new createRun, no buff spent again (AMB-01). The engine restarts with the tier and buff it is
   // running (FE-43), so the loadout can never be lost through React state; settlement keeps run.runId.
-  const restartNow = () => restart();
+  const restartNow = () => { restart(); playSignal('start'); };
   // 回首頁 from the restart box (user 2026-11-04): the run is dropped unsettled (no coins, an equipped buff stays spent;
   // the backend run is left open and times out as abandoned), the engine goes back to its intro state.
   const leaveRun = () => { leave(); setRun(null); refreshAccount(); go('home'); };
@@ -143,6 +145,7 @@ export default function App() {
     const next = { ...run, body, result: sum.result, status: run.runId ? 'submitting' : run.signedOut ? 'signedout' : 'offline' };
     setRun(next);
     setScreen('result');
+    playSignal('end');
     if (run.runId) settle(next);
   }, [ui.phase, screen, run, summary, settle]);
 

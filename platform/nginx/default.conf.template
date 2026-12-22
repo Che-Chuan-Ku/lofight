@@ -70,6 +70,9 @@ server {
     location = /assets/platform/ { return 404; }
     location ^~ /assets/platform/ { add_header Cache-Control "public, max-age=86400"; }
 
+    # Anonymous play counter (games/vers/src/lib/playSignal.js): answered here, counted from the access logs.
+    location ~ ^/beacon/vers/(start|end)$ { return 204; }
+
     location = /healthz {
         access_log off;
         default_type text/plain;

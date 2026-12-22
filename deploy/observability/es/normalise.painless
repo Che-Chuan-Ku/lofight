@@ -123,6 +123,9 @@ if (stack != null && etype == null) {
   def tm = /(?m)^(?:Caused by: )?([A-Za-z_][\w.$]*(?:Exception|Error|Throwable))\b/.matcher(stack);
   if (tm.find()) { etype = tm.group(1); }
 }
+// Spring Boot prints an auto-generated password at startup when no user store is configured: never keep it.
+if (msg.contains('Using generated security password')) { msg = 'Using generated security password: [redacted]'; level = 'WARN'; stack = null; }
+msg = msg.trim();
 if (ts != null) { ctx.ts = ts; }
 ctx.log.level = level;
 ctx.message = msg.length() > 8000 ? msg.substring(0, 8000) : msg;

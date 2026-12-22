@@ -80,7 +80,8 @@ def summarise(rows):
     people_ms = []
     no_ua_days = set()
     for r in rows:
-        d = days.setdefault(r['day'], {'requests': 0, 'bot_requests': 0, 'views': 0, 'visitors': set(), 's4': 0, 's5': 0})
+        d = days.setdefault(r['day'], {'requests': 0, 'bot_requests': 0, 'views': 0, 'visitors': set(), 's4': 0, 's5': 0,
+                                       'starts': 0, 'ends': 0, 'players': set()})
         d['requests'] += 1
         if r['ua'] is None:
             no_ua_days.add(r['day'])
@@ -89,6 +90,11 @@ def summarise(rows):
             d['bot_requests'] += 1
             continue
         people_ms.append(r['ms'])
+        if r['method'] == 'POST' and r['path'] == '/beacon/vers/start':
+            d['starts'] += 1
+            d['players'].add(r['ip'])
+        elif r['method'] == 'POST' and r['path'] == '/beacon/vers/end':
+            d['ends'] += 1
         if r['status'] >= 500:
             d['s5'] += 1
         elif r['status'] >= 400:
@@ -104,6 +110,7 @@ def summarise(rows):
     return {
         'days': [{'day': k, 'requests': v['requests'], 'crawler_requests': v['bot_requests'], 'page_views': v['views'],
                   'visitors': len(v['visitors']), 'errors_4xx': v['s4'], 'errors_5xx': v['s5'],
+                  'vers_matches_started': v['starts'], 'vers_matches_finished': v['ends'], 'vers_players': len(v['players']),
                   'user_agent_recorded': k not in no_ua_days} for k, v in days.items()],
         'sections': [{'section': k, 'page_views': v[0], 'visitors': len(v[1])}
                      for k, v in sorted(sections.items(), key=lambda kv: -kv[1][0])],
@@ -149,10 +156,11 @@ def markdown(report, site, since, until):
     t = report['totals']
     out = [f'# {site} 流量回報 {since} ~ {until}（台灣時間）', '',
            f"請求 {t['requests']}，其中爬蟲與掃描 {t['crawler_requests']}；真人頁面瀏覽 {t['page_views']}，" + (f"各日訪客加總 {t['visitor_days']}。" if report.get('saved_days') else f"訪客（不重複位址）{t['visitors']}。"), '',
-           '| 日期 | 請求 | 爬蟲 | 頁面瀏覽 | 訪客 | 4xx | 5xx |', '|---|---|---|---|---|---|---|']
+           '| 日期 | 請求 | 爬蟲 | 頁面瀏覽 | 訪客 | 4xx | 5xx | 塔防開局 | 塔防打完 | 塔防玩家 |', '|---|---|---|---|---|---|---|---|---|---|']
     for d in report['days']:
         mark = ('' if d['user_agent_recorded'] else ' *') + (' †' if d.get('from_saved') else '')
-        out.append(f"| {d['day']}{mark} | {d['requests']} | {d['crawler_requests']} | {d['page_views']} | {d['visitors']} | {d['errors_4xx']} | {d['errors_5xx']} |")
+        out.append(f"| {d['day']}{mark} | {d['requests']} | {d['crawler_requests']} | {d['page_views']} | {d['visitors']} | {d['errors_4xx']} | {d['errors_5xx']} | "
+                   f"{d.get('vers_matches_started', '-')} | {d.get('vers_matches_finished', '-')} | {d.get('vers_players', '-')} |")
     if any(not d['user_agent_recorded'] for d in report['days']):
         out += ['', '\\* 這天有部分紀錄沒有瀏覽器資訊，只能用掃描路徑判斷爬蟲，真人數字偏高。']
     if report.get('saved_days'):
