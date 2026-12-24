@@ -1,6 +1,6 @@
 // Leaderboards tag (specs/api.yml).
 import { z } from 'zod';
-import { TierSchema, BuffItemSchema, DateTimeSchema } from './common.schema.js';
+import { GameSchema, TierSchema, BuffItemSchema, DateTimeSchema } from './common.schema.js';
 
 export const LeaderboardEntryListResponseSchema = z.object({
   rank: z.number().int(),
@@ -8,6 +8,7 @@ export const LeaderboardEntryListResponseSchema = z.object({
   nickname: z.string(),
   isVictory: z.boolean(),
   gameSeconds: z.number().int(),
+  bossesKilled: z.number().int().nullable().optional(),
   equippedBuff: BuffItemSchema.nullable().optional(),
   settledAt: DateTimeSchema,
   // D48 / D51: 0 not a sponsor, 1 static frame, 2 animated glitch frame
@@ -15,6 +16,7 @@ export const LeaderboardEntryListResponseSchema = z.object({
 });
 
 export const LeaderboardDetailResponseSchema = z.object({
+  game: GameSchema.nullable().optional(),
   boardVersion: z.string(),
   tier: TierSchema,
   entries: z.array(LeaderboardEntryListResponseSchema).max(15),

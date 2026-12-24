@@ -81,6 +81,13 @@ game:
       boss-spawn-seconds: [14, 28, 42, 56, 70, 84, 84]
       boss-coins: [4, 8, 16, 32, 64, 128, 192]
       victory-threshold-seconds: 84
+  verc:
+    # DAYWAR ver.C: boss = level, seconds are cumulative over the run. Floors are about 90% of the physical minimum
+    # (passengers of the level / 20 per second through the gate); update them when the levels change.
+    board-version: "1.0"
+    boss-spawn-seconds: [27, 65, 112, 184, 277]
+    boss-coins: [5, 10, 15, 25, 45]
+    victory-threshold-seconds: 277
 
 ad-reward:
   # Rewarded ad is open only when the AdSense publisher id (ca-pub-...) is set (AMB-A7=a).

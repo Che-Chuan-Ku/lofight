@@ -24,6 +24,9 @@ public class Run extends AuditedEntity {
     @Column(name = "player_id", nullable = false)
     private Long playerId;
 
+    @Column(name = "game", nullable = false)
+    private Game game;
+
     @Column(name = "tier", nullable = false)
     private Tier tier;
 
@@ -66,7 +69,13 @@ public class Run extends AuditedEntity {
     protected Run() {
     }
 
+    /** A ver.S run. */
     public Run(Long playerId, Tier tier, BuffItem equippedBuff, String boardVersion, Instant startedAt) {
+        this(Game.VERS, playerId, tier, equippedBuff, boardVersion, startedAt);
+    }
+
+    public Run(Game game, Long playerId, Tier tier, BuffItem equippedBuff, String boardVersion, Instant startedAt) {
+        this.game = game;
         this.playerId = playerId;
         this.tier = tier;
         this.equippedBuff = equippedBuff;
@@ -114,6 +123,10 @@ public class Run extends AuditedEntity {
 
     public Long getPlayerId() {
         return playerId;
+    }
+
+    public Game getGame() {
+        return game;
     }
 
     public Tier getTier() {

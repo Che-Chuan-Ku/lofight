@@ -19,16 +19,27 @@ public class LeaderboardScoreService {
     }
 
     /**
+     * ver.C: lastKillSecond is the cumulative second of the last cleared level, 0 when none.
+     */
+    public void recordVercRun(Run run, int lastKillSecond, Instant now) {
+        record(LeaderboardEntry.verc(run, lastKillSecond, now), run, now);
+    }
+
+    /**
      * Records the settled run's score on the run's own board version; ties keep the earlier score.
      */
     public void recordSettledRun(Run run, Instant now) {
         LeaderboardEntry candidate = new LeaderboardEntry(run.getPlayerId(), run.getBoardVersion(), run.getTier(),
                 run.getId(), run.getVictory(), run.getGameSeconds(), run.getSettledAt(), now);
+        record(candidate, run, now);
+    }
+
+    private void record(LeaderboardEntry candidate, Run run, Instant now) {
         leaderboardEntryRepository
-                .findByBoardVersionAndTierAndPlayerId(run.getBoardVersion(), run.getTier(), run.getPlayerId())
+                .findByGameAndBoardVersionAndTierAndPlayerId(run.getGame(), run.getBoardVersion(), run.getTier(),
+                        run.getPlayerId())
                 .ifPresentOrElse(current -> {
-                    if (LeaderboardRanking.isStrictlyBetter(candidate.isVictory(), candidate.getGameSeconds(),
-                            current)) {
+                    if (LeaderboardRanking.isStrictlyBetter(candidate, current)) {
                         current.replaceScore(candidate, now, run.getPlayerId());
                     }
                 }, () -> leaderboardEntryRepository.save(candidate));

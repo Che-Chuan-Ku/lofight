@@ -2,6 +2,7 @@ package com.crowdsiege.api.service;
 
 import com.crowdsiege.api.config.SeasonRewardProperties;
 import com.crowdsiege.api.model.CoinLedgerEntry;
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.LeaderboardEntry;
 import com.crowdsiege.api.model.Player;
 import com.crowdsiege.api.model.PlayerEvent;
@@ -77,12 +78,12 @@ public class SeasonRewardPayout {
                 new SeasonSettlement(boardVersion, tier, awards.size(), totalCoins, now));
         // Lock wallets in a fixed (player id) order so two boards paid concurrently cannot deadlock.
         awards.stream().map(award -> award.player().getId()).sorted().forEach(playerId ->
-                walletRepository.lockByPlayerId(playerId).orElseThrow(() -> new IllegalStateException(
+                walletRepository.lockByPlayerId(playerId, Game.VERS).orElseThrow(() -> new IllegalStateException(
                         "Wallet not found for player " + playerId)));
         for (Award award : awards) {
             Long playerId = award.player().getId();
-            walletRepository.credit(playerId, award.coins(), now, playerId);
-            int coinsAfter = walletRepository.findCoinsByPlayerId(playerId).orElseThrow();
+            walletRepository.credit(playerId, Game.VERS, award.coins(), now, playerId);
+            int coinsAfter = walletRepository.findCoinsByPlayerId(playerId, Game.VERS).orElseThrow();
             coinLedgerEntryRepository.saveAndFlush(CoinLedgerEntry.seasonReward(playerId, boardVersion, tier,
                     award.rank(), award.coins(), coinsAfter, now));
             playerEventRepository.save(PlayerEvent.seasonReward(playerId, award.player().isSilverUnlocked(), now));
@@ -93,7 +94,8 @@ public class SeasonRewardPayout {
     }
 
     private List<Award> awardsOf(String boardVersion, Tier tier) {
-        List<LeaderboardEntry> top = leaderboardEntryRepository.findByBoardVersionAndTier(boardVersion, tier)
+        List<LeaderboardEntry> top = leaderboardEntryRepository
+                .findByGameAndBoardVersionAndTier(Game.VERS, boardVersion, tier)
                 .stream()
                 .sorted(LeaderboardRanking.BOARD_ORDER)
                 .limit(seasonRewardProperties.paidRanks())

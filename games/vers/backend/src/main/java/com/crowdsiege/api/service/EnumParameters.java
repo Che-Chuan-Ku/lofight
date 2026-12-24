@@ -2,6 +2,7 @@ package com.crowdsiege.api.service;
 
 import com.crowdsiege.api.common.exception.BusinessException;
 import com.crowdsiege.api.common.exception.CommonErrorCode;
+import com.crowdsiege.api.model.Game;
 import java.util.Arrays;
 
 /**
@@ -10,6 +11,11 @@ import java.util.Arrays;
 public final class EnumParameters {
 
     private EnumParameters() {
+    }
+
+    /** Missing means VERS, so clients that predate the game parameter keep working. */
+    public static Game game(String value) {
+        return value == null || value.isBlank() ? Game.VERS : required(Game.class, value, "game");
     }
 
     public static <E extends Enum<E>> E required(Class<E> type, String value, String parameterName) {

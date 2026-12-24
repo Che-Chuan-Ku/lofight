@@ -4,6 +4,7 @@ import com.crowdsiege.api.common.time.ResponseTimes;
 import com.crowdsiege.api.config.GameProperties;
 import com.crowdsiege.api.dto.response.LeaderboardDetailResponse;
 import com.crowdsiege.api.dto.response.LeaderboardEntryListResponse;
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.LeaderboardEntry;
 import com.crowdsiege.api.model.Player;
 import com.crowdsiege.api.model.Run;
@@ -43,11 +44,14 @@ public class LeaderboardService {
     }
 
     @Transactional(readOnly = true)
-    public LeaderboardDetailResponse getLeaderboard(Long callerId, String tierParam, String boardVersionParam) {
+    public LeaderboardDetailResponse getLeaderboard(Long callerId, String gameParam, String tierParam,
+                                                    String boardVersionParam) {
+        Game game = EnumParameters.game(gameParam);
         Tier tier = EnumParameters.required(Tier.class, tierParam, "tier");
         String boardVersion = boardVersionParam == null || boardVersionParam.isBlank()
-                ? gameProperties.getBoardVersion() : boardVersionParam;
-        List<LeaderboardEntry> ranked = leaderboardEntryRepository.findByBoardVersionAndTier(boardVersion, tier)
+                ? gameProperties.boardVersionOf(game) : boardVersionParam;
+        List<LeaderboardEntry> ranked = leaderboardEntryRepository
+                .findByGameAndBoardVersionAndTier(game, boardVersion, tier)
                 .stream()
                 .sorted(LeaderboardRanking.BOARD_ORDER)
                 .toList();
@@ -56,7 +60,7 @@ public class LeaderboardService {
                 .filter(index -> ranked.get(index).getPlayerId().equals(callerId))
                 .findFirst()
                 .orElse(-1);
-        return new LeaderboardDetailResponse(boardVersion, tier,
+        return new LeaderboardDetailResponse(game, boardVersion, tier,
                 rows.subList(0, Math.min(rows.size(), gameProperties.getLeaderboardSize())),
                 myIndex < 0 ? null : rows.get(myIndex), neighbors(rows, myIndex));
     }
@@ -91,7 +95,7 @@ public class LeaderboardService {
                     int sponsorTier = player.getSponsorTier();
                     return new LeaderboardEntryListResponse(index + 1, String.valueOf(entry.getPlayerId()),
                             player.getNickname(), entry.isVictory(),
-                            entry.getGameSeconds(), run == null ? null : run.getEquippedBuff(),
+                            entry.getGameSeconds(), entry.getBossesKilled(), run == null ? null : run.getEquippedBuff(),
                             responseTimes.toResponse(entry.getSettledAt()), sponsorTier);
                 })
                 .toList();

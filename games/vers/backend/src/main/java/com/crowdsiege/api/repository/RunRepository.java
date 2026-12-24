@@ -1,5 +1,6 @@
 package com.crowdsiege.api.repository;
 
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.Run;
 import com.crowdsiege.api.model.RunState;
 import com.crowdsiege.api.model.Tier;
@@ -21,8 +22,9 @@ public interface RunRepository extends JpaRepository<Run, Long> {
     @Query("SELECT r FROM Run r WHERE r.id = :runId")
     Optional<Run> findByIdForUpdate(@Param("runId") Long runId);
 
-    @Query("SELECT MAX(r.bossesKilled) FROM Run r WHERE r.playerId = :playerId AND r.tier = :tier "
-            + "AND r.runState = :runState")
-    Optional<Integer> findBestBossesKilled(@Param("playerId") Long playerId, @Param("tier") Tier tier,
+    @Query("SELECT MAX(r.bossesKilled) FROM Run r WHERE r.playerId = :playerId AND r.game = :game "
+            + "AND r.tier = :tier AND r.runState = :runState")
+    Optional<Integer> findBestBossesKilled(@Param("playerId") Long playerId, @Param("game") Game game,
+                                           @Param("tier") Tier tier,
                                            @Param("runState") RunState runState);
 }

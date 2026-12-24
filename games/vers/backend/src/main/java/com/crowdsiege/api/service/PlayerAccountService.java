@@ -49,9 +49,9 @@ public class PlayerAccountService {
         if (!created.isEmpty()) {
             playerId = created.get(0);
             jdbc.update("""
-                    INSERT INTO wallets (player_id, coins, created_at, updated_at, created_by, updated_by)
-                    VALUES (?, 0, ?, ?, ?, ?)
-                    ON CONFLICT (player_id) DO NOTHING
+                    INSERT INTO wallets (player_id, game, coins, created_at, updated_at, created_by, updated_by)
+                    VALUES (?, 0, 0, ?, ?, ?, ?)
+                    ON CONFLICT (player_id, game) DO NOTHING
                     """, playerId, now, now, playerId, playerId);
             log.info("player_created_for_account playerId={}", playerId);
             return playerId;

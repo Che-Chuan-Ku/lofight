@@ -4,6 +4,7 @@ import com.crowdsiege.api.common.exception.BusinessException;
 import com.crowdsiege.api.common.exception.CommonErrorCode;
 import com.crowdsiege.api.config.GameProperties;
 import com.crowdsiege.api.dto.response.PlayerDetailResponse;
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.Player;
 import com.crowdsiege.api.model.RunState;
 import com.crowdsiege.api.model.Tier;
@@ -46,7 +47,8 @@ public class PlayerService {
         if (player.isSilverUnlocked()) {
             return SilverUnlockHint.NONE;
         }
-        int bestBossesKilled = runRepository.findBestBossesKilled(player.getId(), Tier.BRONZE, RunState.SETTLED)
+        int bestBossesKilled = runRepository.findBestBossesKilled(player.getId(), Game.VERS, Tier.BRONZE,
+                RunState.SETTLED)
                 .orElse(0);
         return new SilverUnlockHint(gameProperties.getSilverUnlockBossSeq(), bestBossesKilled);
     }

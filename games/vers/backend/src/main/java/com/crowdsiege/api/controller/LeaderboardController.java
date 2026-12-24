@@ -23,8 +23,10 @@ public class LeaderboardController {
     @GetMapping
     public ManageResponse<LeaderboardDetailResponse> getLeaderboard(
             HttpServletRequest httpRequest,
+            @RequestParam(name = "game", required = false) String game,
             @RequestParam(name = "tier", required = false) String tier,
             @RequestParam(name = "boardVersion", required = false) String boardVersion) {
-        return ManageResponse.ok(leaderboardService.getLeaderboard(CurrentUser.getIdOrNull(httpRequest), tier, boardVersion));
+        return ManageResponse.ok(leaderboardService.getLeaderboard(CurrentUser.getIdOrNull(httpRequest), game,
+                tier, boardVersion));
     }
 }

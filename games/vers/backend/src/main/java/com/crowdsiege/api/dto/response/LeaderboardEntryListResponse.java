@@ -9,6 +9,7 @@ public record LeaderboardEntryListResponse(
         String nickname,
         boolean isVictory,
         int gameSeconds,
+        Integer bossesKilled,
         BuffItem equippedBuff,
         OffsetDateTime settledAt,
         int sponsorTier) {

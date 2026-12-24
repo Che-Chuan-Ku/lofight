@@ -1,5 +1,5 @@
 // Players tag handlers (progress, wallet, ledger, buff inventory). The nickname belongs to the platform account (handlers/account.js).
-import { route, ok, fail, authenticate, blank } from './util.js';
+import { route, ok, fail, badGame, authenticate, blank } from './util.js';
 import { getDb, persist, addLedger, adRewardStatus, latestSeasonReward, now, LEDGER_PAGE_SIZE, BUFF_ORDER, SILVER_UNLOCK_BOSS_SEQ, AD_REWARD, nextId } from '../db.js';
 
 export const progressOf = p => ({
@@ -14,14 +14,16 @@ export const playerHandlers = [
     return auth.error || ok(progressOf(auth.player));
   }),
 
-  route('getMyWallet', ({ request }) => {
+  route('getMyWallet', ({ request, url }) => {
     const auth = authenticate(request);
+    if (!auth.error && badGame(url)) return fail('400012');
     return auth.error || ok({ coins: auth.player.coins, latestSeasonReward: latestSeasonReward(auth.player.playerId) });
   }),
 
   route('listMyCoinLedgerEntries', ({ request, url }) => {
     const auth = authenticate(request);
     if (auth.error) return auth.error;
+    if (badGame(url)) return fail('400012');
     const raw = url.searchParams.get('page');
     if (raw !== null && !/^-?\d+$/.test(raw)) return fail('400009');
     const page = raw === null ? 1 : Number(raw);

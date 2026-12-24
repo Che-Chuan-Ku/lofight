@@ -2,6 +2,7 @@ package com.crowdsiege.api.steps.helpers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.BuffInventory;
 import com.crowdsiege.api.model.BuffItem;
 import com.crowdsiege.api.model.CoinLedgerEntry;
@@ -52,7 +53,7 @@ public class PlayerStateAssertions {
         actual.put("deviceId", player.getDeviceId());
         actual.put("isSilverUnlocked", player.isSilverUnlocked());
         actual.put("isVoided", player.isVoided());
-        actual.put("coins", walletRepository.findCoinsByPlayerId(playerId).orElse(null));
+        actual.put("coins", walletRepository.findCoinsByPlayerId(playerId, Game.VERS).orElse(null));
         CellValues.assertRowMatches(expectedRow, actual);
     }
 

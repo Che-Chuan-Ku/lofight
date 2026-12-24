@@ -24,6 +24,9 @@ public class LeaderboardEntry extends AuditedEntity {
     @Column(name = "player_id", nullable = false)
     private Long playerId;
 
+    @Column(name = "game", nullable = false)
+    private Game game;
+
     @Column(name = "board_version", nullable = false, length = 16)
     private String boardVersion;
 
@@ -39,6 +42,13 @@ public class LeaderboardEntry extends AuditedEntity {
     @Column(name = "game_seconds", nullable = false)
     private int gameSeconds;
 
+    /** Set for ver.C only; ver.S defeats rank by seconds. */
+    @Column(name = "bosses_killed")
+    private Integer bossesKilled;
+
+    @Column(name = "last_kill_second")
+    private Integer lastKillSecond;
+
     @Column(name = "settled_at", nullable = false)
     private Instant settledAt;
 
@@ -47,6 +57,7 @@ public class LeaderboardEntry extends AuditedEntity {
 
     public LeaderboardEntry(Long playerId, String boardVersion, Tier tier, Long runId, boolean victory,
                             int gameSeconds, Instant settledAt, Instant now) {
+        this.game = Game.VERS;
         this.playerId = playerId;
         this.boardVersion = boardVersion;
         this.tier = tier;
@@ -57,10 +68,22 @@ public class LeaderboardEntry extends AuditedEntity {
         markCreated(now, playerId);
     }
 
+    /** A ver.C score; lastKillSecond is 0 when no level was cleared. */
+    public static LeaderboardEntry verc(Run run, int lastKillSecond, Instant now) {
+        LeaderboardEntry entry = new LeaderboardEntry(run.getPlayerId(), run.getBoardVersion(), run.getTier(),
+                run.getId(), run.getVictory(), run.getGameSeconds(), run.getSettledAt(), now);
+        entry.game = Game.VERC;
+        entry.bossesKilled = run.getBossesKilled();
+        entry.lastKillSecond = lastKillSecond;
+        return entry;
+    }
+
     public void replaceScore(LeaderboardEntry better, Instant now, Long actorId) {
         this.runId = better.runId;
         this.victory = better.victory;
         this.gameSeconds = better.gameSeconds;
+        this.bossesKilled = better.bossesKilled;
+        this.lastKillSecond = better.lastKillSecond;
         this.settledAt = better.settledAt;
         markUpdated(now, actorId);
     }
@@ -71,6 +94,18 @@ public class LeaderboardEntry extends AuditedEntity {
 
     public Long getPlayerId() {
         return playerId;
+    }
+
+    public Game getGame() {
+        return game;
+    }
+
+    public Integer getBossesKilled() {
+        return bossesKilled;
+    }
+
+    public Integer getLastKillSecond() {
+        return lastKillSecond;
     }
 
     public String getBoardVersion() {

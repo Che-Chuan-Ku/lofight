@@ -11,6 +11,7 @@ import com.crowdsiege.api.model.BuffInventory;
 import com.crowdsiege.api.model.BuffItem;
 import com.crowdsiege.api.model.CoinLedgerEntry;
 import com.crowdsiege.api.model.EventKind;
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.Player;
 import com.crowdsiege.api.model.PlayerEvent;
 import com.crowdsiege.api.repository.BuffInventoryRepository;
@@ -93,10 +94,10 @@ public class ShopService {
         }
         Instant now = clock.instant();
         int price = gameProperties.priceOf(buffItem);
-        if (walletRepository.debitIfSufficient(playerId, price, now) == 0) {
+        if (walletRepository.debitIfSufficient(playerId, Game.VERS, price, now) == 0) {
             throw new BusinessException(ShopErrorCode.INSUFFICIENT_COINS);
         }
-        int walletCoins = walletRepository.findCoinsByPlayerId(playerId).orElseThrow();
+        int walletCoins = walletRepository.findCoinsByPlayerId(playerId, Game.VERS).orElseThrow();
         coinLedgerEntryRepository.save(CoinLedgerEntry.buffPurchase(playerId, buffItem, price, walletCoins, now));
         buffInventoryRepository.addQuantity(playerId, buffItem.getCode(), 1, now, playerId);
         playerEventRepository.save(new PlayerEvent(EventKind.BUFF_PURCHASE, playerId, true, buffItem, price, now));

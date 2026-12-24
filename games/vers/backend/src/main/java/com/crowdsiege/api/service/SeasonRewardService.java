@@ -1,6 +1,7 @@
 package com.crowdsiege.api.service;
 
 import com.crowdsiege.api.config.SeasonRewardProperties;
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.Season;
 import com.crowdsiege.api.model.Tier;
 import com.crowdsiege.api.repository.LeaderboardEntryRepository;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Season reward batch (D38, AMB-S2=d): at startup, pays every season that is strictly before the current one,
+ * ver.S boards only;
  * not before the first eligible season and not yet settled; each (season, tier) is an independent transaction.
  */
 @Service
@@ -43,7 +45,7 @@ public class SeasonRewardService {
      */
     public void settlePendingSeasons(Season currentSeason) {
         Season firstEligible = seasonRewardProperties.firstEligible();
-        List<Season> pending = leaderboardEntryRepository.findDistinctBoardVersions().stream()
+        List<Season> pending = leaderboardEntryRepository.findDistinctBoardVersions(Game.VERS).stream()
                 .map(Season::tryParse)
                 .flatMap(Optional::stream)
                 .filter(season -> season.isBefore(currentSeason) && !season.isBefore(firstEligible))

@@ -10,6 +10,7 @@ import com.crowdsiege.api.dto.response.LatestSeasonRewardResponse;
 import com.crowdsiege.api.dto.response.SeasonRewardItemResponse;
 import com.crowdsiege.api.dto.response.WalletDetailResponse;
 import com.crowdsiege.api.model.CoinLedgerEntry;
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.LedgerSource;
 import com.crowdsiege.api.model.Player;
 import com.crowdsiege.api.model.Season;
@@ -52,8 +53,11 @@ public class WalletService {
     }
 
     @Transactional(readOnly = true)
-    public WalletDetailResponse getWallet(Long playerId) {
-        return new WalletDetailResponse(coinsOf(playerId), latestSeasonReward(playerId));
+    public WalletDetailResponse getWallet(Long playerId, String gameParam) {
+        Game game = EnumParameters.game(gameParam);
+        // Season rewards exist in ver.S only.
+        return new WalletDetailResponse(coinsOf(playerId, game),
+                game == Game.VERS ? latestSeasonReward(playerId) : null);
     }
 
     /**
@@ -84,19 +88,20 @@ public class WalletService {
                 .orElse(null);
     }
 
-    public int coinsOf(Long playerId) {
-        return walletRepository.findCoinsByPlayerId(playerId).orElse(0);
+    public int coinsOf(Long playerId, Game game) {
+        return walletRepository.findCoinsByPlayerId(playerId, game).orElse(0);
     }
 
     /**
      * Newest first, fixed page size; a page past the end returns an empty list (GAP-11).
      */
     @Transactional(readOnly = true)
-    public CoinLedgerPageResponse listLedger(Long playerId, String pageParam) {
+    public CoinLedgerPageResponse listLedger(Long playerId, String gameParam, String pageParam) {
+        Game game = EnumParameters.game(gameParam);
         int page = parsePage(pageParam);
         int pageSize = gameProperties.getLedgerPageSize();
         Page<CoinLedgerEntry> result = coinLedgerEntryRepository
-                .findByPlayerIdOrderByCreatedAtDescIdDesc(playerId, PageRequest.of(page - 1, pageSize));
+                .findByPlayerIdAndGameOrderByCreatedAtDescIdDesc(playerId, game, PageRequest.of(page - 1, pageSize));
         return new CoinLedgerPageResponse(result.map(this::toResponse).getContent(), result.getTotalElements(), page,
                 result.hasNext());
     }

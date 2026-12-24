@@ -41,14 +41,16 @@ public class PlayerAssetController {
     }
 
     @GetMapping("/wallet")
-    public ManageResponse<WalletDetailResponse> getMyWallet(HttpServletRequest httpRequest) {
-        return ManageResponse.ok(walletService.getWallet(CurrentUser.getId(httpRequest)));
+    public ManageResponse<WalletDetailResponse> getMyWallet(
+            HttpServletRequest httpRequest, @RequestParam(name = "game", required = false) String game) {
+        return ManageResponse.ok(walletService.getWallet(CurrentUser.getId(httpRequest), game));
     }
 
     @GetMapping("/coin-ledger-entries")
     public ManageResponse<CoinLedgerPageResponse> listMyCoinLedgerEntries(
-            HttpServletRequest httpRequest, @RequestParam(name = "page", required = false) String page) {
-        return ManageResponse.ok(walletService.listLedger(CurrentUser.getId(httpRequest), page));
+            HttpServletRequest httpRequest, @RequestParam(name = "game", required = false) String game,
+            @RequestParam(name = "page", required = false) String page) {
+        return ManageResponse.ok(walletService.listLedger(CurrentUser.getId(httpRequest), game, page));
     }
 
     @PostMapping("/ad-rewards")

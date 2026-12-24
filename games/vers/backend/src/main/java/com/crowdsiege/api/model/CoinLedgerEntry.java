@@ -22,6 +22,9 @@ public class CoinLedgerEntry extends AppendOnlyEntity {
     @Column(name = "player_id", nullable = false)
     private Long playerId;
 
+    @Column(name = "game", nullable = false)
+    private Game game;
+
     @Column(name = "ledger_source", nullable = false)
     private LedgerSource ledgerSource;
 
@@ -59,6 +62,7 @@ public class CoinLedgerEntry extends AppendOnlyEntity {
     }
 
     private CoinLedgerEntry(Long playerId, LedgerSource ledgerSource, int coinDelta, int coinsAfter, Instant now) {
+        this.game = Game.VERS; // every source but BOSS_REWARD belongs to ver.S
         this.playerId = playerId;
         this.ledgerSource = ledgerSource;
         this.coinDelta = coinDelta;
@@ -66,9 +70,10 @@ public class CoinLedgerEntry extends AppendOnlyEntity {
         markCreated(now, playerId);
     }
 
-    public static CoinLedgerEntry bossReward(Long playerId, Long runId, int bossSeq, int coins, int coinsAfter,
-                                             Instant now) {
+    public static CoinLedgerEntry bossReward(Game game, Long playerId, Long runId, int bossSeq, int coins,
+                                             int coinsAfter, Instant now) {
         CoinLedgerEntry entry = new CoinLedgerEntry(playerId, LedgerSource.BOSS_REWARD, coins, coinsAfter, now);
+        entry.game = game;
         entry.runId = runId;
         entry.bossSeq = bossSeq;
         return entry;
@@ -114,6 +119,10 @@ public class CoinLedgerEntry extends AppendOnlyEntity {
 
     public Long getPlayerId() {
         return playerId;
+    }
+
+    public Game getGame() {
+        return game;
     }
 
     public LedgerSource getLedgerSource() {

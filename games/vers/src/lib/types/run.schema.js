@@ -1,8 +1,9 @@
 // Runs tag: create + settle (specs/api.yml).
 import { z } from 'zod';
-import { TierSchema, BuffItemSchema, RunStateSchema, DeathCauseSchema, DateTimeSchema } from './common.schema.js';
+import { GameSchema, TierSchema, BuffItemSchema, RunStateSchema, DeathCauseSchema, DateTimeSchema } from './common.schema.js';
 
 export const RunCreateRequestSchema = z.object({
+  game: GameSchema.optional(),
   tier: TierSchema,
   buffItems: z.array(BuffItemSchema).max(1).optional()
 });
@@ -21,6 +22,7 @@ export const RunSettleRequestSchema = z.object({
 });
 
 export const RunDetailResponseSchema = z.object({
+  game: GameSchema.nullable().optional(),
   runId: z.string(),
   tier: TierSchema,
   equippedBuff: BuffItemSchema.nullable().optional(),
@@ -35,6 +37,7 @@ export const BossRewardSchema = z.object({
 });
 
 export const RunSettlementDetailResponseSchema = z.object({
+  game: GameSchema.nullable().optional(),
   runId: z.string(),
   runState: RunStateSchema,
   coinsAwarded: z.number().int(),

@@ -1,6 +1,7 @@
 package com.crowdsiege.api.repository;
 
 import com.crowdsiege.api.model.CoinLedgerEntry;
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.LedgerSource;
 import java.time.Instant;
 import java.util.List;
@@ -14,7 +15,8 @@ public interface CoinLedgerEntryRepository extends JpaRepository<CoinLedgerEntry
     /**
      * Newest first; ties on time are broken by id (GAP-11).
      */
-    Page<CoinLedgerEntry> findByPlayerIdOrderByCreatedAtDescIdDesc(Long playerId, Pageable pageable);
+    Page<CoinLedgerEntry> findByPlayerIdAndGameOrderByCreatedAtDescIdDesc(Long playerId, Game game,
+                                                                         Pageable pageable);
 
     List<CoinLedgerEntry> findByPlayerIdOrderByCreatedAtDescIdDesc(Long playerId);
 

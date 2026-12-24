@@ -16,7 +16,7 @@ export const runHandlers = [
     const auth = authenticate(request);
     if (auth.error) return auth.error;
     if (!body || blank(body.tier)) return fail('400001');
-    if (!TIERS.includes(body.tier)) return fail('400012');
+    if (!TIERS.includes(body.tier) || !['VERS', undefined, null, ''].includes(body.game)) return fail('400012');
     const buffs = body.buffItems || [];
     if (!Array.isArray(buffs) || buffs.some(b => !BUFFS.includes(b))) return fail('400012');
     if (buffs.length > 1) return fail('400007');
@@ -40,6 +40,7 @@ export const runHandlers = [
     const run = db.runs[params.runId];
     if (!run) return fail('404001');
     if (run.playerId !== auth.player.playerId) return fail('403002');
+    if (body.deathCause === 'SLOTS_JAMMED') return fail('400012');   // ver.C only
     if (run.runState === 'SETTLED') return ok(settlementOf(run));     // idempotent replay
     if (run.runState === 'CHECK_FAILED') return fail('gam003');
     if (run.runState === 'ABANDONED') return fail('gam004');

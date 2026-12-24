@@ -1,6 +1,7 @@
 package com.crowdsiege.api.config;
 
 import com.crowdsiege.api.model.BuffItem;
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.Season;
 import com.crowdsiege.api.model.Tier;
 import java.time.Duration;
@@ -32,6 +33,17 @@ public class GameProperties implements InitializingBean {
     private ZoneId responseZone;
     private Map<BuffItem, Integer> shopPrices = new EnumMap<>(BuffItem.class);
     private Map<Tier, TierRule> tiers = new EnumMap<>(Tier.class);
+    private VercRule verc = new VercRule();
+
+    /** Rules of a run; ver.C has a single set (its runs are always BRONZE). */
+    public TierRule ruleOf(Game game, Tier tier) {
+        return game == Game.VERC ? verc : tierRule(tier);
+    }
+
+    /** Season key of a game: ver.S follows the build version, ver.C its own setting. */
+    public String boardVersionOf(Game game) {
+        return game == Game.VERC ? verc.getBoardVersion() : boardVersion;
+    }
 
     public TierRule tierRule(Tier tier) {
         return tiers.get(tier);
@@ -137,6 +149,30 @@ public class GameProperties implements InitializingBean {
 
     public void setTiers(Map<Tier, TierRule> tiers) {
         this.tiers = tiers;
+    }
+
+    public VercRule getVerc() {
+        return verc;
+    }
+
+    public void setVerc(VercRule verc) {
+        this.verc = verc;
+    }
+
+    /**
+     * ver.C settings: a "boss" is a level; its season does not follow the ver.S build version.
+     */
+    public static class VercRule extends TierRule {
+
+        private String boardVersion;
+
+        public String getBoardVersion() {
+            return boardVersion;
+        }
+
+        public void setBoardVersion(String boardVersion) {
+            this.boardVersion = boardVersion;
+        }
     }
 
     /**

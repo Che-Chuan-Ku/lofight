@@ -1,5 +1,5 @@
 // Leaderboards tag handler.
-import { route, ok, fail, authenticate, blank } from './util.js';
+import { route, ok, fail, badGame, authenticate, blank } from './util.js';
 import { rankBoard, BOARD_VERSION } from '../db.js';
 
 export const leaderboardHandlers = [
@@ -8,6 +8,7 @@ export const leaderboardHandlers = [
     if (auth.error) return auth.error;
     const tier = url.searchParams.get('tier');
     if (blank(tier)) return fail('400001');
+    if (badGame(url)) return fail('400012');
     if (tier !== 'BRONZE' && tier !== 'SILVER') return fail('400012');
     const boardVersion = url.searchParams.get('boardVersion') || BOARD_VERSION;
     const all = rankBoard(boardVersion, tier);

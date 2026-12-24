@@ -4,6 +4,9 @@ import { API_BASE_URL } from '../../lib/api/client.js';
 import { OPERATIONS } from '../../lib/api/operations.js';
 import { getDb, persist } from '../db.js';
 
+// The mock backend holds ver.S data only; a missing game means VERS.
+export const badGame = url => !['VERS', null, ''].includes(url.searchParams.get('game'));
+
 // Standard / custom error codes -> HTTP status and default message (api.yml responses + x-custom-error-codes).
 const ERRORS = {
   400001: [400, '缺少必填參數'], 400007: [400, '參數超出範圍'], 400008: [400, '參數長度不符'], 400009: [400, '參數型別錯誤'],

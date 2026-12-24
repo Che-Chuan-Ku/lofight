@@ -8,6 +8,7 @@ import com.crowdsiege.api.config.GameProperties;
 import com.crowdsiege.api.dto.request.RunCreateRequest;
 import com.crowdsiege.api.dto.response.RunDetailResponse;
 import com.crowdsiege.api.model.BuffItem;
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.Run;
 import com.crowdsiege.api.model.Tier;
 import com.crowdsiege.api.repository.BuffInventoryRepository;
@@ -46,8 +47,12 @@ public class RunService {
 
     @Transactional
     public RunDetailResponse createRun(Long playerId, RunCreateRequest request) {
+        Game game = EnumParameters.game(request.game());
         Tier tier = EnumParameters.required(Tier.class, request.tier(), "tier");
         BuffItem equippedBuff = validateLoadout(tier, request.buffItems());
+        if (game == Game.VERC && tier != Tier.BRONZE) {
+            throw new BusinessException(CommonErrorCode.BUSINESS_RULE_VIOLATION, "ver.C 只有 BRONZE");
+        }
         if (tier == Tier.SILVER && !playerService.getPlayer(playerId).isSilverUnlocked()) {
             throw new BusinessException(GameErrorCode.SILVER_LOCKED);
         }
@@ -55,8 +60,9 @@ public class RunService {
         if (equippedBuff != null && buffInventoryRepository.decrementIfAvailable(playerId, equippedBuff, now) == 0) {
             throw new BusinessException(GameErrorCode.BUFF_OUT_OF_STOCK);
         }
-        Run run = runRepository.save(new Run(playerId, tier, equippedBuff, gameProperties.getBoardVersion(), now));
-        return new RunDetailResponse(String.valueOf(run.getId()), run.getTier(), run.getEquippedBuff(),
+        Run run = runRepository.save(new Run(game, playerId, tier, equippedBuff,
+                gameProperties.boardVersionOf(game), now));
+        return new RunDetailResponse(run.getGame(), String.valueOf(run.getId()), run.getTier(), run.getEquippedBuff(),
                 run.getBoardVersion(), responseTimes.toResponse(run.getStartedAt()), run.getRunState());
     }
 

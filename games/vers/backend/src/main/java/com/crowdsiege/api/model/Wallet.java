@@ -21,13 +21,18 @@ public class Wallet extends AuditedEntity {
     @Column(name = "player_id", nullable = false)
     private Long playerId;
 
+    @Column(name = "game", nullable = false)
+    private Game game;
+
     @Column(name = "coins", nullable = false)
     private int coins;
 
     protected Wallet() {
     }
 
+    /** A ver.S wallet. */
     public Wallet(Long playerId, int coins, Instant now) {
+        this.game = Game.VERS;
         this.playerId = playerId;
         this.coins = coins;
         markCreated(now, playerId);
@@ -39,6 +44,10 @@ public class Wallet extends AuditedEntity {
 
     public Long getPlayerId() {
         return playerId;
+    }
+
+    public Game getGame() {
+        return game;
     }
 
     public int getCoins() {

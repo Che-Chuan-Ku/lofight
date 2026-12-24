@@ -6,9 +6,11 @@ export const DateTimeSchema = z.iso.datetime({ offset: true });
 
 export const PlayerKindSchema = z.enum(['GUEST', 'MEMBER']);
 export const BuffItemSchema = z.enum(['ATTACK_SPEED', 'ATTACK', 'CANNON', 'LASER']);
+// VERC (ver.C) shares this backend; ver.S never sends the field (missing = VERS).
+export const GameSchema = z.enum(['VERS', 'VERC']);
 export const TierSchema = z.enum(['BRONZE', 'SILVER']);
 export const RunStateSchema = z.enum(['OPEN', 'SETTLED', 'CHECK_FAILED', 'ABANDONED']);
-export const DeathCauseSchema = z.enum(['RED_BREACH', 'BOSS_REACHED']);
+export const DeathCauseSchema = z.enum(['RED_BREACH', 'BOSS_REACHED', 'SLOTS_JAMMED']);
 export const LedgerSourceSchema = z.enum(['BOSS_REWARD', 'MERGE_IN', 'BUFF_PURCHASE', 'AD_REWARD', 'SEASON_REWARD', 'TOPUP']);
 export const EventKindSchema = z.enum(['SHOP_VIEW', 'BUFF_PURCHASE', 'AD_REWARD', 'SEASON_REWARD', 'TOPUP']);
 

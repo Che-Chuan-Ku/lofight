@@ -7,6 +7,7 @@ import com.crowdsiege.api.config.AdRewardProperties;
 import com.crowdsiege.api.dto.response.AdRewardDetailResponse;
 import com.crowdsiege.api.dto.response.AdRewardStatusResponse;
 import com.crowdsiege.api.model.CoinLedgerEntry;
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.LedgerSource;
 import com.crowdsiege.api.model.Player;
 import com.crowdsiege.api.model.PlayerEvent;
@@ -64,7 +65,7 @@ public class AdRewardService {
             throw new BusinessException(EconomyErrorCode.AD_REWARD_NOT_ENABLED);
         }
         Player player = playerService.getPlayer(playerId);
-        walletRepository.lockByPlayerId(playerId)
+        walletRepository.lockByPlayerId(playerId, Game.VERS)
                 .orElseThrow(() -> new IllegalStateException("Wallet not found for player " + playerId));
         Instant now = clock.instant();
         AdRewardQuota before = quotaOf(playerId, now);
@@ -75,8 +76,8 @@ public class AdRewardService {
             throw new BusinessException(EconomyErrorCode.AD_REWARD_COOLING_DOWN);
         }
         int coins = adRewardProperties.getCoins();
-        walletRepository.credit(playerId, coins, now, playerId);
-        int walletCoins = walletRepository.findCoinsByPlayerId(playerId).orElseThrow();
+        walletRepository.credit(playerId, Game.VERS, coins, now, playerId);
+        int walletCoins = walletRepository.findCoinsByPlayerId(playerId, Game.VERS).orElseThrow();
         CoinLedgerEntry entry = coinLedgerEntryRepository.save(
                 CoinLedgerEntry.adReward(playerId, null, coins, walletCoins, now));
         playerEventRepository.save(PlayerEvent.adReward(playerId, player.isSilverUnlocked(), null, now));

@@ -2,6 +2,7 @@ package com.crowdsiege.api.steps.economy.aggregate_given;
 
 import com.crowdsiege.api.model.BuffItem;
 import com.crowdsiege.api.model.CoinLedgerEntry;
+import com.crowdsiege.api.model.Game;
 import com.crowdsiege.api.model.LedgerSource;
 import com.crowdsiege.api.model.Tier;
 import com.crowdsiege.api.repository.CoinLedgerEntryRepository;
@@ -46,7 +47,7 @@ public class CoinLedgerGivenSteps {
         Instant start = CellValues.instant(startAt);
         for (int i = 0; i < count; i++) {
             coinsAfter += 1;
-            coinLedgerEntryRepository.save(CoinLedgerEntry.bossReward(playerId, null, 1, 1, coinsAfter,
+            coinLedgerEntryRepository.save(CoinLedgerEntry.bossReward(Game.VERS, playerId, null, 1, 1, coinsAfter,
                     start.plusSeconds(60L * i)));
         }
     }
@@ -56,7 +57,7 @@ public class CoinLedgerGivenSteps {
         int coinsAfter = Integer.parseInt(row.get("coinsAfter"));
         Instant occurredAt = CellValues.instant(row.get("occurredAt"));
         return switch (LedgerSource.valueOf(row.get("ledgerSource"))) {
-            case BOSS_REWARD -> CoinLedgerEntry.bossReward(playerId, null,
+            case BOSS_REWARD -> CoinLedgerEntry.bossReward(Game.VERS, playerId, null,
                     CellValues.integerOrNull(row.get("bossSeq")), coinDelta, coinsAfter, occurredAt);
             case MERGE_IN -> CoinLedgerEntry.mergeIn(playerId, null, coinDelta, coinsAfter, occurredAt);
             case BUFF_PURCHASE -> CoinLedgerEntry.buffPurchase(playerId, BuffItem.valueOf(row.get("buffItem")),
