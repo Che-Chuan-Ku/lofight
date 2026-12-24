@@ -262,7 +262,7 @@ export function createGame(levelIndex, onEvent = () => {}) {
         m.state = 'leaving';
         S.slots[m.slot] = null;
         m.leg = 0;
-        m.pts = [{ x: m.x, y: m.y }, { x: m.x + 14, y: ROAD_Y }, { x: W + 90, y: ROAD_Y }];
+        m.pts = [{ x: m.x, y: m.y }, { x: m.x + 14, y: ROAD_Y }, { x: W + 200, y: ROAD_Y }];
         onEvent('depart');
       }
     }

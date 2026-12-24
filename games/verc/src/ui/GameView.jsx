@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createGame } from '../game/engine.js';
 import { createRenderer } from '../game/render.js';
-import { H, W } from '../game/constants.js';
+import { fitView } from '../game/view.js';
 import { isMuted, play, setMuted, unlockSound } from '../lib/sound.js';
 
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -10,6 +10,7 @@ export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 export default function GameView({ level, total, base, practice, onEnd, onQuit }) {
   const canvasRef = useRef(null);
   const gameRef = useRef(null);
+  const viewRef = useRef(null);
   const timeRef = useRef(null);
   const leftRef = useRef(null);
   const [phase, setPhase] = useState('play');
@@ -34,17 +35,32 @@ export default function GameView({ level, total, base, practice, onEnd, onQuit }
 
     let renderer;
     let scale = 0;
+    let view;
+    let key = '';
     const fit = () => {
-      const next = Math.min(2.5, (el.clientWidth / W) * Math.min(devicePixelRatio || 1, 2.5));
-      if (!next || Math.abs(next - scale) < 0.01) return;
+      const board = el.parentElement;
+      const cw = board.clientWidth;
+      const ch = board.clientHeight;
+      if (!cw || !ch) return;
+      const pad = getComputedStyle(board);
+      view = fitView(cw, ch, parseFloat(pad.paddingTop) || 0, parseFloat(pad.paddingBottom) || 0);
+      viewRef.current = view;
+      if (import.meta.env.DEV || import.meta.env.VITE_DEBUG === '1') window.__view = view;
+      const next = Math.min(2.5, view.scale * Math.min(devicePixelRatio || 1, 2.5));
+      const nextKey = [cw, ch, next, view.y0].join();
+      if (nextKey === key) return;
+      key = nextKey;
       scale = next;
-      el.width = Math.round(W * scale);
-      el.height = Math.round(H * scale);
-      renderer = createRenderer(scale);
+      el.width = Math.round(view.w * scale);
+      el.height = Math.round(view.h * scale);
+      renderer = createRenderer(scale, view);
+      // The readouts sit in fixed spots of the playfield, so CSS needs its scale and origin.
+      board.style.setProperty('--s', view.scale);
+      board.style.setProperty('--y0', view.y0);
     };
     fit();
     const ro = new ResizeObserver(fit);
-    ro.observe(el);
+    ro.observe(el.parentElement);
 
     // Phones held sideways leave no room for the board: pause, and CSS shows the turn hint.
     const flat = matchMedia('(orientation: landscape) and (max-height: 500px)');
@@ -57,7 +73,7 @@ export default function GameView({ level, total, base, practice, onEnd, onQuit }
       if (flat.matches && !pausedRef.current && game.S.phase === 'play') setPaused(true);
       if (!pausedRef.current && !flat.matches) game.update(dt);
       if (!renderer) return;
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.setTransform(scale, 0, 0, scale, -view.x0 * scale, -view.y0 * scale);
       renderer.draw(ctx, game, calm);
       timeRef.current.textContent = clock(base + game.S.t);
       leftRef.current.textContent = game.S.waiting;
@@ -72,22 +88,23 @@ export default function GameView({ level, total, base, practice, onEnd, onQuit }
     unlockSound();
     if (paused || phase !== 'play') return;
     const r = e.currentTarget.getBoundingClientRect();
-    gameRef.current.tap(((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H);
+    const v = viewRef.current;
+    gameRef.current.tap(v.x0 + (e.clientX - r.left) / v.scale, v.y0 + (e.clientY - r.top) / v.scale);
   };
   const end = (won) => onEnd({ won, seconds: gameRef.current.S.t });
   const S = gameRef.current?.S;
 
   return (
     <div className="stage">
-      <div className="hud">
-        <button className="icon" aria-label="暫停" onClick={() => setPaused(true)} disabled={phase !== 'play'}><i className="i-pause" /></button>
-        <div className="hud-cell"><small>關卡</small><b>{level + 1}<em>/{total}</em></b></div>
-        <div className="hud-cell"><small>時間</small><b ref={timeRef}>0:00</b></div>
-        <div className="hud-cell"><small>候車</small><b ref={leftRef}>0</b></div>
-        <button className="icon" aria-label={mute ? '開啟音效' : '關閉音效'} onClick={() => { setMuted(!mute); setMute(!mute); }}><i className={mute ? 'i-mute' : 'i-sound'} /></button>
-      </div>
       <div className="board">
         <canvas ref={canvasRef} onPointerDown={tap} aria-label="遊戲畫面" />
+        <div className="hud">
+          <div className="hud-cell"><small>關卡</small><b>{level + 1}<em>/{total}</em></b></div>
+          <div className="hud-cell"><small>時間</small><b ref={timeRef}>0:00</b></div>
+          <div className="hud-cell"><small>候車</small><b ref={leftRef}>0</b></div>
+        </div>
+        <button className="icon at-left" aria-label="暫停" onClick={() => setPaused(true)} disabled={phase !== 'play'}><i className="i-pause" /></button>
+        <button className="icon at-right" aria-label={mute ? '開啟音效' : '關閉音效'} onClick={() => { setMuted(!mute); setMute(!mute); }}><i className={mute ? 'i-mute' : 'i-sound'} /></button>
         {note && phase === 'play' && <p className="note" role="status">{note}</p>}
       </div>
 

@@ -7,7 +7,8 @@ async function tapCar(page, id) {
   const p = await page.evaluate((carId) => {
     const c = window.__game.S.cars.find((k) => k.id === carId);
     const r = document.querySelector('canvas').getBoundingClientRect();
-    return c && { x: r.left + (c.x / 600) * r.width, y: r.top + ((c.y - 5) / 1180) * r.height };
+    const v = window.__view;
+    return c && { x: r.left + (c.x - v.x0) * v.scale, y: r.top + (c.y - 5 - v.y0) * v.scale };
   }, id);
   if (p) await page.touchscreen.tap(p.x, p.y);
 }
@@ -94,3 +95,26 @@ test('practice returns home, sideways phone pauses, idling does not raise a loss
   await page.getByRole('button', { name: '排行榜' }).click();
   await expect(page.locator('.rank li').first()).toContainText('0:01');
 });
+
+// Phone browsers with their toolbars showing are much shorter than 2:1; the canvas must still reach every edge.
+for (const [width, height] of [[390, 664], [360, 560], [390, 844], [430, 932], [320, 568]]) {
+  test(`full bleed at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => localStorage.setItem('verc.best.v2', JSON.stringify({ 0: 1, 1: 1, 2: 1, 3: 1, 4: 1 })));
+    await page.goto('/verc/');
+    await page.getByRole('button', { name: /尖峰/ }).click();
+    await page.waitForFunction(() => window.__view && window.__game?.S.t > 1);
+    const box = await page.locator('canvas').boundingBox();
+    expect(box).toEqual({ x: 0, y: 0, width, height });
+    const v = await page.evaluate(() => window.__view);
+    expect(v.x0).toBeLessThanOrEqual(0.01);
+    expect(v.y0).toBeLessThanOrEqual(32.01);
+    expect(v.y0 + v.h).toBeGreaterThanOrEqual(1155.9);
+    // A tap must land on the car that is drawn there.
+    const id = await page.evaluate(() => { const g = window.__game; return g.S.cars.filter(g.canLeave).sort((a, b) => b.y - a.y)[0].id; });
+    await tapCar(page, id);
+    await expect.poll(() => page.evaluate((c) => window.__game.S.cars.some((k) => k.id === c), id)).toBe(false);
+    await page.waitForTimeout(1200);
+    await shot(page, `bleed-${width}x${height}`);
+  });
+}

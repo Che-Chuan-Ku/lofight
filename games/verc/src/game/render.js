@@ -1,4 +1,4 @@
-import { BELT_WIDTH, COLORS, GATE_HALF, H, HOP_TIME, LANES, LANE_GAP, SIZES, SLOT_ANGLE, SLOT_Y, W } from './constants.js';
+import { BELT_WIDTH, COLORS, GATE_HALF, HOP_TIME, LANES, LANE_GAP, SIZES, SLOT_ANGLE, SLOT_Y } from './constants.js';
 import { feeders, loop, PITCH } from './belt.js';
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -18,7 +18,8 @@ const canvas = (w, h, scale) => {
 };
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 
-export function createRenderer(scale) {
+// view is the visible logical rectangle { x0, y0, w, h } (see view.js).
+export function createRenderer(scale, view) {
   const carCache = new Map();
   const people = {};
   const BOX = 104;
@@ -96,18 +97,24 @@ export function createRenderer(scale) {
   let backdrop = null;
   let backdropSlots = 0;
   function drawBackdrop(count, slotPos) {
-    const [c, g] = canvas(W, H, scale);
+    const [c, g] = canvas(view.w, view.h, scale);
+    const { x0, y0 } = view;
+    const x1 = x0 + view.w;
+    const y1 = y0 + view.h;
+    g.translate(-x0, -y0);
     // plaza
-    g.fillStyle = '#c3cad3'; g.fillRect(0, 0, W, 530);
+    g.fillStyle = '#c3cad3'; g.fillRect(x0, y0, view.w, 530 - y0);
     g.strokeStyle = 'rgba(110,122,140,.28)'; g.lineWidth = 1.2;
-    for (let y = 10; y < 530; y += 26) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-    for (let y = 10, k = 0; y < 530; y += 26, k++) for (let x = k % 2 ? 0 : 20; x < W; x += 40) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 26); g.stroke(); }
+    const k0 = Math.floor((y0 - 10) / 26);
+    const left = Math.floor(x0 / 40) * 40;
+    for (let k = k0, y = 10 + k0 * 26; y < 530; y += 26, k++) { g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); }
+    for (let k = k0, y = 10 + k0 * 26; y < 530; y += 26, k++) for (let x = left + (k % 2 ? 0 : 20); x < x1; x += 40) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 26); g.stroke(); }
     // lot
-    const lot = g.createLinearGradient(0, 530, 0, H);
+    const lot = g.createLinearGradient(0, 530, 0, y1);
     lot.addColorStop(0, '#e9ecf1'); lot.addColorStop(1, '#d5dae2');
-    g.fillStyle = lot; g.fillRect(0, 526, W, H - 526);
+    g.fillStyle = lot; g.fillRect(x0, 526, view.w, y1 - 526);
     // road
-    const road = () => { g.beginPath(); g.moveTo(-10, 452); g.lineTo(78, 376); g.quadraticCurveTo(84, 371, 94, 371); g.lineTo(506, 371); g.quadraticCurveTo(516, 371, 522, 376); g.lineTo(610, 452); g.lineTo(610, 530); g.lineTo(-10, 530); g.closePath(); };
+    const road = () => { g.beginPath(); g.moveTo(x0 - 20, 452); g.lineTo(-10, 452); g.lineTo(78, 376); g.quadraticCurveTo(84, 371, 94, 371); g.lineTo(506, 371); g.quadraticCurveTo(516, 371, 522, 376); g.lineTo(610, 452); g.lineTo(x1 + 20, 452); g.lineTo(x1 + 20, 530); g.lineTo(x0 - 20, 530); g.closePath(); };
     g.lineJoin = 'round';
     road(); g.strokeStyle = 'rgba(40,48,70,.25)'; g.lineWidth = 16; g.stroke();
     road(); g.strokeStyle = '#f7f9fc'; g.lineWidth = 9; g.stroke();
@@ -147,7 +154,7 @@ export function createRenderer(scale) {
   function draw(ctx, game, calm = false) {
     const { S } = game;
     if (!backdrop || backdropSlots !== S.slots.length) drawBackdrop(S.slots.length, game.slotPos);
-    ctx.drawImage(backdrop, 0, 0, W, H);
+    ctx.drawImage(backdrop, view.x0, view.y0, backdrop.width / scale, backdrop.height / scale);
 
     // crowd, painted top to bottom so nearer people overlap farther ones
     const crowd = [];
