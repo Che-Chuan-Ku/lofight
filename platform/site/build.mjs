@@ -49,7 +49,7 @@ const FOOTER = [
   { file: 'sponsor.html', label: '贊助' }
 ];
 // login.html is deliberately absent (noindex).
-const SITEMAP = ['', 'privacy.html', 'terms.html', 'contact.html', 'sponsor.html'];
+const SITEMAP = ['', 'verc/', 'privacy.html', 'terms.html', 'contact.html', 'sponsor.html'];
 
 // Card shape: { id, name, description, media, href }. Each card's colours live in theme-platform.css
 // (.sc-game-card--<id>); media is an <img> or CSS art. Unreleased games are not listed: one strip says more are coming.
@@ -60,6 +60,14 @@ const GAMES = [
     description: 'DAYWAR ver.S 是一款打開瀏覽器就能玩的塔防遊戲。',
     media: '<img src="' + ASSETS + 'game-card-daywar.png" width="390" height="219" alt="DAYWAR ver.S 遊戲畫面">',
     href: '/vers/'
+  },
+  {
+    // Its own static container, same game backend and platform account as ver.S.
+    id: 'verc',
+    name: 'DAYWAR ver.C',
+    description: '把車開出停車場，讓輸送帶上的人搭上同色的車。',
+    media: '<img src="' + ASSETS + 'game-card-verc.png" width="780" height="438" alt="DAYWAR ver.C 遊戲畫面">',
+    href: '/verc/'
   },
   {
     // Separate app (its own containers and accounts), served under /gomoku/ by the edge gateway.
@@ -321,7 +329,7 @@ const out = {
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist + 'assets/platform', { recursive: true });
 for (const [name, text] of Object.entries(out)) writeFileSync(dist + name, text);
-for (const f of ['logo-sprite.png', 'game-card-daywar.png', 'game-thumb-daywar.png', 'game-thumb-gomoku.png',
+for (const f of ['logo-sprite.png', 'game-card-daywar.png', 'game-card-verc.png', 'game-thumb-daywar.png', 'game-thumb-gomoku.png',
   'icon-sponsor-1x.png', 'icon-sponsor-2x.png', 'sponsor-frame-9slice-1x.png', 'sponsor-frame-9slice-2x.png',
   't2-fx-sheet-1x.png', 't2-fx-sheet-2x.png']) copyFileSync(fileURLToPath(here('./assets/' + f)), dist + 'assets/platform/' + f);
 for (const [name, text] of Object.entries(SCRIPTS)) writeFileSync(dist + 'assets/platform/' + name, text);

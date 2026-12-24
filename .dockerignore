@@ -16,6 +16,14 @@
 !games/vers/public/assets/
 !games/vers/public/assets/logo-sprite.png
 !games/vers/public/assets/game-thumb-daywar.png
+# DAYWAR ver.C (games/verc/Dockerfile): front end only.
+!games/verc/
+!games/verc/package.json
+!games/verc/package-lock.json
+!games/verc/index.html
+!games/verc/vite.config.js
+!games/verc/nginx.conf
+!games/verc/src/
 # Site chrome shared by both images (platform/site/build.mjs, games/vers src/styles/site.css + scripts/build-pages.mjs).
 !shared/
 !shared/site-chrome/

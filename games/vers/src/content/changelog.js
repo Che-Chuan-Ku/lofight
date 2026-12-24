@@ -4,6 +4,13 @@
 // The page shows at most 20 lines (oldest drop first).
 export const CHANGELOG = [
   {
+    version: '19.3.14',
+    date: '2026-12-24',
+    items: [
+      '門開了。DAYWAR ver.C：一座塞死的停車場，一群不停繞圈的人。你來指揮。'
+    ]
+  },
+  {
     version: '19.3.13',
     date: '2026-12-24',
     items: [

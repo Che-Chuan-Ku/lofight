@@ -30,6 +30,12 @@
   --sc-card-font: "Luckiest Guy", "Noto Sans TC", sans-serif; --sc-card-heading-weight: 400;
   --sc-card-btn-bg: #d6242c; --sc-card-btn-ink: #ffffff;
 }
+.sc-game-card--verc {
+  --sc-card-bg: #1b1d22; --sc-card-ink: #f3ead6; --sc-card-ink-2: #a9afba; --sc-card-title: #f2c233;
+  --sc-card-line: rgba(242, 194, 51, 0.28);
+  --sc-card-font: "Luckiest Guy", "Noto Sans TC", sans-serif; --sc-card-heading-weight: 400;
+  --sc-card-btn-bg: #f2c233; --sc-card-btn-ink: #1b1d22;
+}
 .sc-game-card--gomoku {
   /* Cream lives only in the 16:9 media area; the body stays platform-neutral. */
   --sc-card-heading-weight: 700;

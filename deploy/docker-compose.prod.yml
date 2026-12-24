@@ -16,6 +16,7 @@ services:
     environment:
       PORT: "10000"
       VERS_UPSTREAM: http://vers:8080
+      VERC_UPSTREAM: http://verc:8080
       # /api/acct/** never reaches this nginx in production (the edge gateway routes it to the account container, so
       # the rate limits see the client address). ACCOUNT_UPSTREAM is needed only for the legacy ECPay streamer
       # notify URL /api/csg/v1/ecpay/donate-notify, which nginx rewrites to the account service (DONATE mode).
@@ -25,6 +26,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     depends_on:
       - vers
+      - verc
     # The only container the edge gateway can reach: gateway/sites/daywar.json points at http://daywar-platform:10000.
     networks:
       default:
@@ -51,6 +53,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # DAYWAR ver.C: static pages only; its API is the vers service.
+  verc:
+    build:
+      context: ..
+      dockerfile: games/verc/Dockerfile
+    restart: unless-stopped
 
   # Platform accounts. Own database "account" (and role) in the same PostgreSQL, created by account-db-init.
   account-db-init:

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-e2e/
+test-results/
+.env*.local
+*.mp4
+.DS_Store
+dist-stack/

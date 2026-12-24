@@ -15,6 +15,13 @@ if [ -z "${VERS_UPSTREAM:-}" ]; then
 fi
 export VERS_UPSTREAM="${VERS_UPSTREAM%/}"
 
+# Upstream of DAYWAR ver.C (static pages only; its API is ver.S's). Unset: /verc/ answers 503.
+if [ -z "${VERC_UPSTREAM:-}" ]; then
+  echo "entrypoint: VERC_UPSTREAM is not set; /verc/ will answer 503" >&2
+  VERC_UPSTREAM="http://127.0.0.1:9"
+fi
+export VERC_UPSTREAM="${VERC_UPSTREAM%/}"
+
 # Upstream of the platform account service for /api/acct/. Local compose only: in production the edge gateway routes
 # /api/acct/** straight to the account container and this nginx never sees those requests, so leave it unset there.
 # Unset: /api/acct/ answers 503.
@@ -72,5 +79,5 @@ if [ -f /usr/share/nginx/login.html.template ]; then
   fi
 fi
 
-echo "entrypoint: port=$PORT upstream=$VERS_UPSTREAM account=$ACCOUNT_UPSTREAM resolver=$RESOLVER"
+echo "entrypoint: port=$PORT upstream=$VERS_UPSTREAM verc=$VERC_UPSTREAM account=$ACCOUNT_UPSTREAM resolver=$RESOLVER"
 exec /docker-entrypoint.sh "$@"

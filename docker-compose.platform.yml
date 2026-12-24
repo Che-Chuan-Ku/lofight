@@ -85,16 +85,24 @@ services:
       ADSENSE_PUBLISHER_ID: ${ADSENSE_PUBLISHER_ID:-}
     # No published port: reached through the platform gateway (listens on 8080 inside the network).
 
+  # DAYWAR ver.C: static pages only; its API is the vers service.
+  verc:
+    build:
+      context: .
+      dockerfile: games/verc/Dockerfile
+
   platform:
     build:
       context: .
       dockerfile: platform/Dockerfile
     depends_on:
       - vers
+      - verc
       - account
     environment:
       PORT: "10000"
       VERS_UPSTREAM: http://vers:8080
+      VERC_UPSTREAM: http://verc:8080
       ACCOUNT_UPSTREAM: http://account:8080
       ADSENSE_PUBLISHER_ID: ${ADSENSE_PUBLISHER_ID:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
